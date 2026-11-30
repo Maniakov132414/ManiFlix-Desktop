@@ -468,39 +468,52 @@ struct DiscoverView: View {
 
     private func loadAll() async {
         isLoading = true
+        defer { isLoading = false }
         errorMsg = nil
-        latestPage = 1
-        hasMoreLatest = true
+        let source = prefs.normalizedBaseURL
+        if heroMovies.isEmpty, let cached = await DiscoverCatalogCache.shared.load(source: source), !Task.isCancelled {
+            applyCatalog(cached)
+        }
         do {
+            let catalog: DiscoverCatalogCache.Catalog
             if let boot = try? await ManiFlixAPI.shared.fetchBootstrapDiscover(),
                !boot.resolvedLatest.isEmpty {
-                let items = boot.resolvedLatest
-                self.heroMovies = items
-                self.hasMoreLatest = !items.isEmpty
-                self.seriesMovies = boot.resolvedSeries
-                self.singleMovies = boot.resolvedSingle
-                self.animeMovies = boot.resolvedAnime
+                catalog = .init(latest: boot.resolvedLatest, series: boot.resolvedSeries,
+                                single: boot.resolvedSingle, anime: boot.resolvedAnime)
             } else {
+                guard !Task.isCancelled else { return }
                 async let latestTask = ManiFlixAPI.shared.fetchMovies(page: 1)
                 async let seriesTask = ManiFlixAPI.shared.fetchCategory(type: "phim-bo", page: 1)
                 async let singleTask = ManiFlixAPI.shared.fetchCategory(type: "phim-le", page: 1)
                 async let animeTask = ManiFlixAPI.shared.fetchCategory(type: "hoat-hinh", page: 1)
                 let latest = try await latestTask
-                let items = latest.items ?? []
-                self.heroMovies = items
-                self.hasMoreLatest = !items.isEmpty
-                self.seriesMovies = (try? await seriesTask)?.items ?? []
-                self.singleMovies = (try? await singleTask)?.items ?? []
-                self.animeMovies = (try? await animeTask)?.items ?? []
+                let series = try? await seriesTask
+                let single = try? await singleTask
+                let anime = try? await animeTask
+                catalog = .init(latest: latest.items ?? [], series: series?.items ?? [],
+                                single: single?.items ?? [], anime: anime?.items ?? [])
+            }
+            guard !Task.isCancelled else { return }
+            if heroMovies.isEmpty || !catalog.latest.isEmpty {
+                applyCatalog(catalog)
+                await DiscoverCatalogCache.shared.save(catalog, source: source)
             }
         } catch {
-            self.errorMsg = error.localizedDescription
+            if !Task.isCancelled { errorMsg = error.localizedDescription }
         }
-        isLoading = false
+    }
+
+    private func applyCatalog(_ catalog: DiscoverCatalogCache.Catalog) {
+        latestPage = 1
+        heroMovies = catalog.latest
+        seriesMovies = catalog.series
+        singleMovies = catalog.single
+        animeMovies = catalog.anime
+        hasMoreLatest = !catalog.latest.isEmpty
     }
 
     private func loadMoreLatest() async {
-        guard !isLoadingMoreLatest && hasMoreLatest else { return }
+        guard !isLoading, !isLoadingMoreLatest, hasMoreLatest else { return }
         isLoadingMoreLatest = true
         let nextPage = latestPage + 1
         if let res = try? await ManiFlixAPI.shared.fetchMovies(page: nextPage) {

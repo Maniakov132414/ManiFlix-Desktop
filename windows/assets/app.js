@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = '2.0.3';
-  const APP_BUILD = 203;
+  const APP_VERSION = '2.0.4';
+  const APP_BUILD = 204;
 
   const THEME_PRESETS = [
     { id: 'crimson_violet', name: 'ManiFlix Mặc Định', mode: 'dark', accent: '#e11d48', bg: '#0b0f19', surface: '#0f172a' },
@@ -166,6 +166,24 @@
   const movieDetailCache = new Map();
   const movieDetailInflight = new Map();
   let prefetchTimer = null;
+  let hlsScriptPromise = null;
+
+  function loadHlsScript() {
+    if (!hlsScriptPromise) {
+      hlsScriptPromise = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = '/assets/hls.min.js';
+        script.onload = () => resolve(window.Hls);
+        script.onerror = () => {
+          script.remove();
+          hlsScriptPromise = null;
+          resolve(null);
+        };
+        document.head.append(script);
+      });
+    }
+    return hlsScriptPromise;
+  }
 
   function fetchMovieDetailCached(slug) {
     if (!slug) return Promise.reject(new Error('Missing slug'));
@@ -997,7 +1015,7 @@
   function resetHeroAutoTimer() {
     clearInterval(heroAutoTimer);
     heroAutoTimer = setInterval(() => {
-      if (state.tab !== 'discover' || state.category !== 'all' || state.detailSlug || playerCtrl.isOpen()) return;
+      if (document.hidden || state.tab !== 'discover' || state.category !== 'all' || state.detailSlug || playerCtrl.isOpen()) return;
       const featured = getFeaturedHeroList();
       if (featured.length <= 1) return;
       state.heroIdx = (state.heroIdx + 1) % featured.length;
@@ -1885,6 +1903,8 @@
     const ep0 = srv0.server_data[episodeIndex];
     if (!ep0 || !ep0.link_m3u8) { toast('Tập này chưa có luồng HLS'); return; }
 
+    cancelPrefetchMovie();
+    document.body.classList.add('player-open');
     root.innerHTML = `
       <div class="player-overlay" id="playerOverlay">
         <div id="playerStage" class="player-stage">
@@ -2063,12 +2083,13 @@
     let scrubTargetSec = 0;
     let scrubCommitLockUntil = 0;
     let lastLiveScrubAt = 0;
-    let scrubDwellTimer = null;
+    let scrubMoveRaf = 0;
+    let scrubPointerX = 0;
 
     function isTimeBuffered(sec) {
-      if (!video || !video.buffered || !Number.isFinite(sec)) return false;
-      for (let i = 0; i < video.buffered.length; i++) {
-        if (sec >= video.buffered.start(i) - 0.05 && sec <= video.buffered.end(i) + 0.05) return true;
+      const buffered = video.buffered;
+      for (let i = 0; i < buffered.length; i++) {
+        if (sec >= buffered.start(i) - 0.05 && sec <= buffered.end(i) + 0.05) return true;
       }
       return false;
     }
@@ -2100,19 +2121,17 @@
       const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
       scrubFill.style.width = `${pct}%`;
       scrubThumb.style.left = `${pct}%`;
-      timeLbl.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+      const timeText = `${formatTime(cur)} / ${formatTime(dur)}`;
+      if (timeLbl.textContent !== timeText) timeLbl.textContent = timeText;
 
-      if (dur > 0 && video.buffered && video.buffered.length > 0) {
-        let bufEnd = 0;
-        for (let i = 0; i < video.buffered.length; i++) {
-          if (video.buffered.start(i) <= rawCur + 1 && video.buffered.end(i) > bufEnd) {
-            bufEnd = video.buffered.end(i);
-          }
+      const buffered = video.buffered;
+      let bufEnd = 0;
+      if (dur > 0) {
+        for (let i = 0; i < buffered.length; i++) {
+          if (buffered.start(i) <= rawCur + 1) bufEnd = Math.max(bufEnd, buffered.end(i));
         }
-        scrubBuf.style.width = `${Math.min(100, (bufEnd / dur) * 100)}%`;
-      } else {
-        scrubBuf.style.width = '0%';
       }
+      scrubBuf.style.width = dur > 0 ? `${Math.min(100, (bufEnd / dur) * 100)}%` : '0%';
     }
 
     function renderDrawer() {
@@ -2479,7 +2498,7 @@
       toast('Không thể phát luồng từ các máy chủ hiện có');
     }
 
-    function attachStream(srcUrl, label, rawUrl, resumeSec) {
+    async function attachStream(srcUrl, label, rawUrl, resumeSec) {
       const streamToken = ++activeStreamToken;
       document.getElementById('playerSourceLbl').textContent = `Luồng phát: ${label}`;
       if (hls) { hls.destroy(); hls = null; }
@@ -2497,8 +2516,10 @@
 
       const isHttpOrigin = window.location.protocol === 'http:' || window.location.protocol === 'https:';
 
-      if (window.Hls && window.Hls.isSupported()) {
-        const localHls = new window.Hls({
+      const Hls = await loadHlsScript();
+      if (streamToken !== activeStreamToken) return;
+      if (Hls && Hls.isSupported()) {
+        const localHls = new Hls({
           enableWorker: isHttpOrigin,
           startFragPrefetch: true,
           subtitleDisplay: true,
@@ -2508,7 +2529,7 @@
         hls = localHls;
         localHls.loadSource(srcUrl);
         localHls.attachMedia(video);
-        localHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+        localHls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (streamToken !== activeStreamToken) return;
           populateQualitySelector();
           video.playbackRate = parseFloat(selSpeed.value) || 1;
@@ -2516,17 +2537,17 @@
           tryResume();
           syncSubtitleState();
         });
-        localHls.on(window.Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+        localHls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
           if (streamToken !== activeStreamToken) return;
           syncSubtitleState();
         });
-        if (window.Hls.Events.SUBTITLE_FRAG_PROCESSED) {
-          localHls.on(window.Hls.Events.SUBTITLE_FRAG_PROCESSED, () => {
+        if (Hls.Events.SUBTITLE_FRAG_PROCESSED) {
+          localHls.on(Hls.Events.SUBTITLE_FRAG_PROCESSED, () => {
             if (streamToken !== activeStreamToken) return;
             syncSubtitleState();
           });
         }
-        localHls.on(window.Hls.Events.ERROR, (_, data) => {
+        localHls.on(Hls.Events.ERROR, (_, data) => {
           if (streamToken !== activeStreamToken) return;
           if (data.fatal) {
             handleStreamFailure(srcUrl, rawUrl, resumeSec);
@@ -2628,7 +2649,7 @@
         })
         .catch(() => {});
 
-      renderDrawer();
+      if (drawerOpen) renderDrawer();
       wakeHud();
     }
 
@@ -2700,7 +2721,7 @@
       saveCurrentProgress(true);
       clearTimeout(hudTimer);
       clearTimeout(flashTimer);
-      if (scrubDwellTimer) { clearTimeout(scrubDwellTimer); scrubDwellTimer = null; }
+      cancelAnimationFrame(scrubMoveRaf);
       if (onWindowPointerMove) window.removeEventListener('pointermove', onWindowPointerMove);
       if (onWindowPointerUp) {
         window.removeEventListener('pointerup', onWindowPointerUp);
@@ -2709,13 +2730,17 @@
       if (hls) { hls.destroy(); hls = null; }
       video.onerror = null;
       video.onloadedmetadata = null;
+      video.ontimeupdate = null;
       video.pause();
+      video.removeAttribute('src');
+      video.load();
       if (document.pictureInPictureElement === video) {
         document.exitPictureInPicture().catch(() => {});
       }
       if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
       playerCtrl._setActive(null);
       root.innerHTML = '';
+      document.body.classList.remove('player-open');
       if (state.detailSlug) render();
     }
 
@@ -2828,53 +2853,39 @@
       renderDrawer();
     };
 
-    // Scrubber drag & click (60fps UI scrub; ~33ms live seek when buffered, 150ms dwell when unbuffered)
-    const seekFromPointer = (clientX, mode = 'move') => {
+    // Preview the pointer position while dragging and defer unbuffered seeks until release.
+    const seekFromPointer = (clientX, commit = false) => {
       const rect = scrubWrap.getBoundingClientRect();
       const ratio = rect.width > 0 ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
-      const dur = video.duration || 0;
+      const dur = Number.isFinite(video.duration) ? video.duration : 0;
       const target = dur > 0 ? ratio * dur : 0;
       scrubTip.style.left = `${ratio * 100}%`;
       scrubTip.textContent = formatTime(target);
       if (!draggingScrub || dur <= 0) return;
       scrubTargetSec = target;
       syncScrubberUi();
-      if (mode === 'commit') {
-        if (scrubDwellTimer) { clearTimeout(scrubDwellTimer); scrubDwellTimer = null; }
+      if (commit) {
         scrubCommitLockUntil = Date.now() + 1200;
         if (!isTimeBuffered(target) && hls) {
           try { hls.startLoad(target); } catch {}
         }
-        video.currentTime = target;
+        if (Math.abs(video.currentTime - target) > 0.01) video.currentTime = target;
         evaluatePlaybackMarkers(true);
         return;
       }
-      if (mode === 'down') {
-        if (scrubDwellTimer) { clearTimeout(scrubDwellTimer); scrubDwellTimer = null; }
-        lastLiveScrubAt = Date.now();
-        scrubCommitLockUntil = Date.now() + 800;
-        if (!isTimeBuffered(target) && hls) {
-          try { hls.startLoad(target); } catch {}
-        }
+      const now = performance.now();
+      if ((!video.seeking || now - lastLiveScrubAt >= 260) && now - lastLiveScrubAt >= 80 && isTimeBuffered(target)) {
+        lastLiveScrubAt = now;
         video.currentTime = target;
-        return;
       }
-      if (isTimeBuffered(target)) {
-        if (scrubDwellTimer) { clearTimeout(scrubDwellTimer); scrubDwellTimer = null; }
-        const now = Date.now();
-        if ((!video.seeking || now - lastLiveScrubAt >= 260) && now - lastLiveScrubAt >= 33) {
-          lastLiveScrubAt = now;
-          video.currentTime = target;
-        }
-      } else {
-        if (scrubDwellTimer) clearTimeout(scrubDwellTimer);
-        scrubDwellTimer = setTimeout(() => {
-          scrubDwellTimer = null;
-          if (!draggingScrub) return;
-          if (hls) { try { hls.startLoad(scrubTargetSec); } catch {} }
-          video.currentTime = scrubTargetSec;
-        }, 150);
-      }
+    };
+    const queueScrubMove = (clientX) => {
+      scrubPointerX = clientX;
+      if (scrubMoveRaf) return;
+      scrubMoveRaf = requestAnimationFrame(() => {
+        scrubMoveRaf = 0;
+        seekFromPointer(scrubPointerX);
+      });
     };
     scrubWrap.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2894,17 +2905,20 @@
       draggingScrub = true;
       scrubWrap.classList.add('dragging');
       try { scrubWrap.setPointerCapture(e.pointerId); } catch {}
-      seekFromPointer(e.clientX, 'down');
+      seekFromPointer(e.clientX);
       wakeHud();
     });
     scrubWrap.addEventListener('pointermove', (e) => {
-      if (!draggingScrub) seekFromPointer(e.clientX, 'move');
+      if (!draggingScrub) queueScrubMove(e.clientX);
     });
     const endScrub = (e) => {
       if (!draggingScrub) return;
       e.preventDefault();
       e.stopPropagation();
-      seekFromPointer(e.clientX, 'commit');
+      cancelAnimationFrame(scrubMoveRaf);
+      scrubMoveRaf = 0;
+      if (e.type !== 'pointercancel') seekFromPointer(e.clientX, true);
+      else scrubCommitLockUntil = 0;
       draggingScrub = false;
       scrubWrap.classList.remove('dragging');
       try {
@@ -2921,7 +2935,7 @@
     };
     onWindowPointerMove = (e) => {
       if (!draggingScrub) return;
-      seekFromPointer(e.clientX, 'move');
+      queueScrubMove(e.clientX);
     };
     onWindowPointerUp = (e) => {
       if (!draggingScrub) return;
@@ -3825,19 +3839,6 @@
         lastHoveredSlug = '';
         cancelPrefetchMovie();
       }
-    }, { passive: true });
-
-    let scrollRaf = 0;
-    mainContentEl.addEventListener('scroll', () => {
-      if (scrollRaf) return;
-      scrollRaf = requestAnimationFrame(() => {
-        scrollRaf = 0;
-        const amb = document.getElementById('ambientBackdrop');
-        if (amb && state.prefs.ambient) {
-          const op = Math.max(0.35, 0.9 - mainContentEl.scrollTop / 600);
-          amb.style.opacity = op.toFixed(2);
-        }
-      });
     }, { passive: true });
   }
 

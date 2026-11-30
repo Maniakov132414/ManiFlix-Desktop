@@ -32,9 +32,6 @@ html, body {
     radial-gradient(ellipse 80% 70% at 22% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%),
     radial-gradient(ellipse 65% 65% at 78% 10%, rgba(94, 92, 230, 0.16), transparent 70%);
   opacity: 0.9;
-  transform: translateZ(0);
-  will-change: opacity;
-  transition: opacity 0.25s ease;
 }
 
 .titlebar {
@@ -133,7 +130,6 @@ html, body {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 14px 16px 76px;
-  transform: translateZ(0);
 }
 .app-shell.desktop-mode .main-content { padding: 18px 24px 28px; }
 
@@ -178,7 +174,6 @@ html, body {
 .app-shell.desktop-mode .hero-card { height: 340px; }
 .hero-bg {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  transform: translateZ(0);
   transition: opacity 0.28s ease;
 }
 .hero-grad {
@@ -273,16 +268,15 @@ html, body {
   contain: layout paint;
   content-visibility: auto;
   contain-intrinsic-size: 185px 310px;
-  will-change: transform;
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.movie-card:hover { transform: translate3d(0, -3px, 0); }
+.movie-card:hover { transform: translateY(-3px); }
 .poster-wrap {
   position: relative; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden;
   background: var(--surface); border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 24px rgba(0, 0, 0, 0.36);
 }
-.poster-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transform: translateZ(0); }
+.poster-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .poster-badge {
   position: absolute; left: 6px; bottom: 6px;
   font-size: 9.5px; font-weight: 700;
@@ -352,10 +346,9 @@ html, body {
   contain: layout paint;
   content-visibility: auto;
   contain-intrinsic-size: 86px 42px;
-  will-change: transform;
   transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
 }
-.ep-btn:hover { background: rgba(255,255,255,0.13); transform: translate3d(0, -1px, 0); }
+.ep-btn:hover { background: rgba(255,255,255,0.13); transform: translateY(-1px); }
 .ep-btn.watched { border-color: rgba(255,255,255,0.22); }
 .ep-btn.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .ep-btn-bar {
@@ -398,10 +391,9 @@ html, body {
   contain: layout paint;
   content-visibility: auto;
   contain-intrinsic-size: 360px 76px;
-  will-change: transform;
   transition: transform 0.15s ease, background 0.15s ease;
 }
-.hist-row:hover { transform: translate3d(0, -1px, 0); background: rgba(255,255,255,0.1); }
+.hist-row:hover { transform: translateY(-1px); background: rgba(255,255,255,0.1); }
 .hist-thumb { width: 92px; height: 54px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
 .progress-track { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 6px; }
 .progress-fill { height: 100%; background: var(--accent); }
@@ -478,6 +470,10 @@ html, body {
 .spec-kv:last-child { border-bottom: none; }
 
 /* Cinema Player Overlay */
+body.player-open > :is(.titlebar, .ambient-backdrop, .app-shell, .bottom-nav) {
+  visibility: hidden;
+  content-visibility: hidden;
+}
 .player-overlay {
   position: fixed; inset: 0; z-index: 60;
   background: #000; overflow: hidden;

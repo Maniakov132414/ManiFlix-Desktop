@@ -208,7 +208,7 @@ final class MacPlayerEngine: ObservableObject {
         }
 
         let asset = AVURLAsset(url: url, options: [
-            "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "ManiFlix-macOS/2.0.3"]
+            "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "ManiFlix-macOS/2.0.4"]
         ])
         let item = AVPlayerItem(asset: asset)
         applySpatialAndBuffer(to: item)
