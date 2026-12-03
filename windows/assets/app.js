@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = '2.0.4';
+  const APP_VERSION = '2.0.5';
   const APP_BUILD = 204;
 
   const THEME_PRESETS = [
