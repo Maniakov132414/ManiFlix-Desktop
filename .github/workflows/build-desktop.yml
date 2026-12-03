@@ -204,7 +204,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 2.0.6
+          Version: 3.0.0
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +271,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v2.0.6
+    name: Publish GitHub Release v3.0.0
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -289,13 +289,13 @@ jobs:
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Publish Release v2.0.6
+      - name: Publish Release v3.0.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.6
-          name: ManiFlix Desktop v2.0.6
+          tag_name: v3.0.0
+          name: ManiFlix Desktop v3.0.0
           body: |
-            ## ManiFlix Desktop v2.0.6 (Build 206 — Windows, macOS, Linux & Steam Deck)
+            ## ManiFlix Desktop v3.0.0 (Build 300 — Windows, macOS, Linux & Steam Deck)
             - Windows, Linux và Steam Deck chỉ tải thư viện HLS khi mở video, giảm vẽ giao diện nền khi phát và tránh tải lặp khi kéo qua vùng chưa đệm.
             - macOS hiện danh mục đã lưu trong lúc làm mới dữ liệu.
             - **Bản cài đặt**: `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
