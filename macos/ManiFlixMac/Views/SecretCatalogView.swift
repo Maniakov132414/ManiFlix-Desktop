@@ -80,7 +80,7 @@ struct SecretCatalogView: View {
         }
         .navigationTitle(prefs.tr("Bí mật", "Secret"))
         .sheet(isPresented: $showGenres) {
-            NavigationView {
+            NavigationStack {
                 List {
                     if loadingGenres { ProgressView() }
                     if genreLoadFailed {
@@ -106,7 +106,6 @@ struct SecretCatalogView: View {
                     }
                 }
             }
-            .navigationViewStyle(.stack)
         }
     }
 
