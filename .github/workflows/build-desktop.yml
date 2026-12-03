@@ -270,6 +270,7 @@ jobs:
           retention-days: 30
 
   release:
+    if: github.ref_name == 'main'
     name: Publish GitHub Release v2.0.4
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest

@@ -5,6 +5,7 @@ enum MacTab: String, CaseIterable, Identifiable {
     case discover = "Trang chủ"
     case search = "Tìm kiếm"
     case library = "Tủ phim"
+    case secret = "Bí mật"
     case settings = "Cài đặt"
 
     var id: String { rawValue }
@@ -13,6 +14,7 @@ enum MacTab: String, CaseIterable, Identifiable {
         case .discover: return "play.square.stack"
         case .search: return "magnifyingglass"
         case .library: return "bookmark"
+        case .secret: return "lock"
         case .settings: return "gearshape"
         }
     }
@@ -72,7 +74,7 @@ struct MacRootShell: View {
                     }
                 } else {
                     NavigationSplitView {
-                        List(MacTab.allCases, selection: $selectedTab) { tab in
+                        List(MacTab.allCases.filter { $0 != .secret || appState.secretMode }, selection: $selectedTab) { tab in
                             Label(tab.rawValue, systemImage: tab.icon)
                                 .tag(tab)
                         }
@@ -145,6 +147,7 @@ struct MacRootShell: View {
         case .discover: DiscoverView()
         case .search: CatalogSearchView()
         case .library: LibraryView()
+        case .secret: SecretCatalogView()
         case .settings: SettingsView()
         }
     }
@@ -152,7 +155,7 @@ struct MacRootShell: View {
     private var phoneFloatingCapsuleBar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 4) {
-                ForEach([MacTab.discover, .library, .settings]) { tab in
+                ForEach(appState.secretMode ? [MacTab.discover, .library, .secret, .settings] : [MacTab.discover, .library, .settings]) { tab in
                     let active = selectedTab == tab
                     Button { selectedTab = tab } label: {
                         VStack(spacing: 2) {

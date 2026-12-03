@@ -175,7 +175,7 @@ struct DiscoverView: View {
                                     .frame(height: isCompactPhone ? 280 : 340).padding(.horizontal, 18)
                             }
 
-                            if !appState.history.isEmpty { continueWatchingRail }
+                            if !appState.visibleHistory.isEmpty { continueWatchingRail }
                             horizontalRail(title: "Phim bộ mới", items: visibleSeries)
                             horizontalRail(title: "Phim lẻ tuyển chọn", items: visibleSingle)
                             horizontalRail(title: "Hoạt hình & Anime", items: visibleAnime)
@@ -364,7 +364,7 @@ struct DiscoverView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(appState.history.prefix(12)) { entry in
+                    ForEach(appState.visibleHistory.prefix(12)) { entry in
                         NavigationLink(destination: MovieDetailView(slug: entry.slug, seedMovie: nil)) {
                             VStack(alignment: .leading, spacing: 6) {
                                 ZStack(alignment: .bottomLeading) {
@@ -584,7 +584,7 @@ struct DiscoverView: View {
             let res = try await ManiFlixAPI.shared.fetchMovieDetail(slug: movie.slug)
             if let detail = res.movie, let servers = res.episodes, !servers.isEmpty {
                 let epCount = servers[0].server_data.count
-                let savedEp = appState.history.first(where: { $0.slug == detail.slug })?.episodeIndex ?? 0
+                let savedEp = appState.visibleHistory.first(where: { $0.slug == detail.slug })?.episodeIndex ?? 0
                 let targetIdx = (savedEp >= 0 && savedEp < epCount) ? savedEp : 0
                 if epCount > 0 {
                     appState.startPlayback(movie: detail, servers: servers, serverIndex: 0, episodeIndex: targetIdx)

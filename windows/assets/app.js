@@ -1039,8 +1039,9 @@
     if (state.category === 'all') {
       html += heroBannerHtml(featured);
 
-      if (state.history.length > 0) {
-        const histCards = state.history.slice(0, 12).map(h => `
+      const history = state.history.filter(visibleLibraryItem);
+      if (history.length > 0) {
+        const histCards = history.slice(0, 12).map(h => `
           <div class="movie-card" data-slug="${esc(h.slug)}">
             <div class="poster-wrap">
               <img loading="lazy" decoding="async" src="${esc(resolveImg(h.poster) || IMG_FALLBACK_SVG)}" alt="" />
@@ -1311,6 +1312,8 @@
   }
 
   function renderLibrary() {
+    const history = state.history.filter(visibleLibraryItem);
+    const favorites = state.favorites.filter(visibleLibraryItem);
     const segs = [
       ['history', 'Đang xem'],
       ['favorites', 'Đã lưu'],
@@ -1319,8 +1322,8 @@
     let html = `<div class="seg-tabs">${segs.map(([k, l]) => `<button class="seg-btn ${state.librarySeg === k ? 'active' : ''}" data-lib-seg="${k}">${l}</button>`).join('')}</div>`;
 
     if (state.librarySeg === 'history') {
-      if (!state.history.length) return html + `<div class="glass-box">Chưa có phim đang xem.</div>`;
-      html += state.history.map(h => {
+      if (!history.length) return html + `<div class="glass-box">Chưa có phim đang xem.</div>`;
+      html += history.map(h => {
         const pct = h.duration > 1 ? Math.min(100, Math.round((h.currentTime || 0) / h.duration * 100)) : 0;
         return `
           <div class="hist-row" data-slug="${esc(h.slug)}">
@@ -1335,8 +1338,8 @@
       }).join('');
     } else if (state.librarySeg === 'favorites') {
       if (!state.user) return html + `<div class="glass-box">Đăng nhập để xem danh sách đã lưu. <button class="btn-accent" id="btnLibLogin" style="margin-left:8px">Đăng nhập</button></div>`;
-      if (!state.favorites.length) return html + `<div class="glass-box">Chưa có phim đã lưu.</div>`;
-      html += `<div class="movie-grid">${state.favorites.map(f => movieCardHtml({ slug: f.slug, name: f.name || f.slug, poster_url: f.poster, year: f.year, quality: f.quality, lang: f.lang })).join('')}</div>`;
+      if (!favorites.length) return html + `<div class="glass-box">Chưa có phim đã lưu.</div>`;
+      html += `<div class="movie-grid">${favorites.map(f => movieCardHtml({ slug: f.slug, name: f.name || f.slug, poster_url: f.poster, year: f.year, quality: f.quality, lang: f.lang })).join('')}</div>`;
     } else {
       if (!state.blocked.length) return html + `<div class="glass-box">Chưa có phim nào bị ẩn.</div>`;
       html += state.blocked.map(b => `
@@ -1352,6 +1355,57 @@
     return html;
   }
 
+  const secretPreference = 'maniflix_secret_mode';
+  let secretEnabled = localStorage.getItem(secretPreference) === '1';
+  let secretItems = null;
+  let secretRequest = 0;
+  let secretPage = 1;
+  let secretTotalPages = 1;
+  let secretError = false;
+
+  function visibleLibraryItem(item) {
+    return secretEnabled || !(item.isSecret || /^bm-[a-z0-9]/i.test(String(item.slug || '')));
+  }
+
+  function renderSecretCatalog() {
+    const pageButton = (page, label) =>
+      '<button class="seg-btn" data-secret-page="' + page +
+      '" data-focus-key="secret:page:' + page + '">' + label + '</button>';
+    if (secretError) return '<div class="glass-box">Không thể tải danh mục. ' + pageButton(secretPage, 'Thử lại') + '</div>';
+    if (!secretItems) return '<div class="glass-box">Đang tải…</div>';
+    const content = secretItems.length
+      ? '<div class="movie-grid">' + secretItems.map(item => movieCardHtml(item)).join('') + '</div>'
+      : '<div class="glass-box">Chưa có nội dung.</div>';
+    if (secretTotalPages < 2) return content;
+    return content + '<div class="seg-tabs">' +
+      (secretPage > 1 ? pageButton(secretPage - 1, 'Trang trước') : '') +
+      '<span>Trang ' + secretPage + ' / ' + secretTotalPages + '</span>' +
+      (secretPage < secretTotalPages ? pageButton(secretPage + 1, 'Trang sau') : '') + '</div>';
+  }
+
+  async function loadSecretCatalog(page = 1) {
+    if (!secretEnabled) return;
+    const request = ++secretRequest;
+    secretPage = page;
+    secretError = false;
+    secretItems = null;
+    render();
+    try {
+      const data = await api('/api/secret/movies?page=' + page);
+      if (request !== secretRequest || !secretEnabled) return;
+      if (!data || !Array.isArray(data.items)) throw new Error('Invalid catalogue response');
+      secretItems = data.items;
+      secretTotalPages = Math.max(1, parseInt(data.pagination && data.pagination.totalPages, 10) || 1);
+    } catch (e) {
+      if (request !== secretRequest || !secretEnabled) return;
+      secretError = true;
+    }
+    if (state.tab === 'secret' && !state.detailSlug) {
+      render();
+      document.querySelector('#mainContent [data-secret-page]')?.focus();
+    }
+  }
+
   function renderSettings() {
     if (state.settingsSubPage === 'theme') return renderThemeSubPage();
     if (state.settingsSubPage === 'monitor') return renderMonitorSubPage();
@@ -1361,6 +1415,9 @@
       <div class="settings-wrap">
         <div class="settings-section">
           <div class="settings-label">Tài khoản</div>
+          <button class="s-row clickable" id="btnSecretMode" aria-pressed="${secretEnabled}">
+            <span>Bí mật</span><span>${secretEnabled ? 'Bật' : 'Tắt'}</span>
+          </button>
           <div class="settings-card">
             <div class="s-row clickable" id="btnSettingsAuth">
               <div>
@@ -3433,6 +3490,10 @@
   function render() {
     document.querySelectorAll('.nav-item, .bnav-item').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === state.tab);
+      if (btn.dataset.tab === 'secret') {
+        btn.hidden = !secretEnabled;
+        btn.style.display = secretEnabled ? '' : 'none';
+      }
     });
 
     const mc = document.getElementById('mainContent');
@@ -3444,6 +3505,8 @@
       mc.innerHTML = renderSearch();
     } else if (state.tab === 'library') {
       mc.innerHTML = renderLibrary();
+    } else if (state.tab === 'secret') {
+      mc.innerHTML = renderSecretCatalog();
     } else if (state.tab === 'monitor') {
       mc.innerHTML = renderMonitorSubPage(false);
     } else {
@@ -3458,6 +3521,18 @@
   }
 
   function bindDynamicEvents() {
+    document.querySelectorAll('[data-secret-page]').forEach(button => {
+      button.onclick = () => loadSecretCatalog(Number(button.dataset.secretPage));
+    });
+    const secretToggle = document.getElementById('btnSecretMode');
+    if (secretToggle) secretToggle.onclick = () => {
+      secretEnabled = !secretEnabled;
+      localStorage.setItem(secretPreference, secretEnabled ? '1' : '0');
+      secretRequest++;
+      secretItems = null;
+      render();
+      document.getElementById('btnSecretMode')?.focus();
+    };
     const mc = document.getElementById('mainContent');
     bindHeroEvents();
 
@@ -3656,10 +3731,14 @@
     if (btnSpeed) btnSpeed.onclick = () => { toast('Đang đo Speedtest...'); pollMonitor('full'); };
   }
 
-  const SIDEBAR_TABS = ['discover', 'search', 'library', 'monitor', 'settings'];
+  function sidebarTabs() {
+    const tabs = ['discover', 'search', 'library', 'monitor'];
+    if (secretEnabled) tabs.push('secret');
+    return [...tabs, 'settings'];
+  }
 
   function switchTab(nextTab) {
-    if (!SIDEBAR_TABS.includes(nextTab)) return;
+    if (!sidebarTabs().includes(nextTab)) return;
     state.tab = nextTab;
     state.detailSlug = null;
     if (nextTab === 'settings') state.settingsSubPage = 'main';
@@ -3669,6 +3748,7 @@
       stopMonitorLoop();
     }
     render();
+    if (nextTab === "secret" && !secretItems) loadSecretCatalog();
   }
 
   function focusSearchTab() {
@@ -4030,9 +4110,10 @@
   function cycleSidebarTab(delta) {
     const modalRoot = document.getElementById('modalRoot');
     if (modalRoot && modalRoot.innerHTML.trim()) modalRoot.innerHTML = '';
-    const curIdx = Math.max(0, SIDEBAR_TABS.indexOf(state.tab));
-    const nextIdx = (curIdx + delta + SIDEBAR_TABS.length) % SIDEBAR_TABS.length;
-    const nextTab = SIDEBAR_TABS[nextIdx];
+    const tabs = sidebarTabs();
+    const curIdx = Math.max(0, tabs.indexOf(state.tab));
+    const nextIdx = (curIdx + delta + tabs.length) % tabs.length;
+    const nextTab = tabs[nextIdx];
     switchTab(nextTab);
     const navBtn = document.querySelector(`.sidebar .nav-item[data-tab="${nextTab}"]`) || document.querySelector(`.bottom-nav .bnav-item[data-tab="${nextTab}"]`);
     if (navBtn && navBtn.offsetParent !== null) {

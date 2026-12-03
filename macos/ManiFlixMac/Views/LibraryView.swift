@@ -44,12 +44,12 @@ struct LibraryView: View {
 
     private var historyList: some View {
         Group {
-            if appState.history.isEmpty {
+            if appState.visibleHistory.isEmpty {
                 VStack { Spacer(); Text("Chưa có phim đang xem.").foregroundColor(ManiFlixTheme.secondaryText(colorScheme)); Spacer() }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 10) {
-                        ForEach(appState.history) { entry in
+                        ForEach(appState.visibleHistory) { entry in
                             HStack(spacing: 12) {
                                 NavigationLink(destination: MovieDetailView(slug: entry.slug, seedMovie: nil)) {
                                     HStack(spacing: 12) {
@@ -89,13 +89,13 @@ struct LibraryView: View {
 
     private var favoritesGrid: some View {
         Group {
-            if appState.favorites.isEmpty {
+            if appState.visibleFavorites.isEmpty {
                 VStack { Spacer(); Text("Chưa có phim đã lưu.").foregroundColor(ManiFlixTheme.secondaryText(colorScheme)); Spacer() }
             } else {
                 ScrollView {
                     let cols = Array(repeating: GridItem(.flexible(), spacing: 12), count: ManiFlixTheme.adaptiveGridColumnCount(width: containerWidth))
                     LazyVGrid(columns: cols, spacing: 16) {
-                        ForEach(appState.favorites) { fav in
+                        ForEach(appState.visibleFavorites) { fav in
                             let item = MovieItem(_id: nil, name: fav.name ?? fav.slug, slug: fav.slug, origin_name: nil, poster_url: fav.poster, thumb_url: nil, year: fav.year, type: nil, quality: fav.quality, lang: fav.lang, episode_current: nil, time: nil, category: nil, country: nil)
                             NavigationLink(destination: MovieDetailView(slug: fav.slug, seedMovie: item)) {
                                 MoviePosterCard(movie: item)

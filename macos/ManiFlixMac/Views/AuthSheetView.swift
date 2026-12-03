@@ -24,7 +24,7 @@ struct AuthSheetView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(user.displayName ?? user.username).font(.title3.bold())
                     Text("@\(user.username)").foregroundColor(.secondary)
-                    Text("Lịch sử xem: \(appState.history.count) • Đã lưu: \(appState.favorites.count)").font(.caption)
+                    Text("Lịch sử xem: \(appState.visibleHistory.count) • Đã lưu: \(appState.visibleFavorites.count)").font(.caption)
                 }
                 .padding().frame(maxWidth: .infinity, alignment: .leading)
                 .adaptiveGlassCard(cornerRadius: 12)
