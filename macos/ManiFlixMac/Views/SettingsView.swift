@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject private var updateManager = UpdateManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
+    @AppStorage("mf.secretSettingsOpens") private var secretSettingsOpens = 0
     @State private var secretStep = 0
     @State private var showSecretPrompt = false
     private let secretSteps = [
@@ -15,8 +16,8 @@ struct SettingsView: View {
     ]
 
     var body: some View {
-        Form {
-            Toggle(prefs.tr("Bí mật", "Secret"), isOn: Binding(
+        Group { Form {
+            if secretSettingsOpens >= 5 { Toggle(prefs.tr("Bí mật", "Secret"), isOn: Binding(
                 get: { appState.secretMode },
                 set: { enabled in
                     if enabled { secretStep = 0; showSecretPrompt = true }
@@ -45,6 +46,7 @@ struct SettingsView: View {
                 }
                 .padding(28)
                 .frame(maxWidth: 460)
+            }
             }
             Section(prefs.tr("Ngôn ngữ & Phụ đề", "Language & Subtitles")) {
                 Picker(prefs.tr("Ngôn ngữ ứng dụng", "App Language"), selection: $prefs.uiLanguage) {
@@ -158,5 +160,6 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .background(ManiFlixTheme.background(scheme: colorScheme).ignoresSafeArea())
         .navigationTitle("Cài đặt")
+        }.onAppear { secretSettingsOpens = min(5, secretSettingsOpens + 1) }
     }
 }
