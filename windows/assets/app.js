@@ -1,15 +1,100 @@
 (() => {
-  const APP_VERSION = '3.0.3';
-  const APP_BUILD = 204;
+  const APP_VERSION = '3.0.5';
+  const APP_BUILD = 305;
 
   const THEME_PRESETS = [
-    { id: 'crimson_violet', name: 'ManiFlix Mặc Định', mode: 'dark', accent: '#e11d48', bg: '#0b0f19', surface: '#0f172a' },
-    { id: 'netflix_oled', name: 'Rạp Đen OLED', mode: 'oled', accent: '#e50914', bg: '#050507', surface: '#0d0d12' },
-    { id: 'midnight_indigo', name: 'Đêm Xanh Indigo', mode: 'custom', accent: '#5e5ce6', bg: '#0b1020', surface: '#151c32' },
-    { id: 'emerald_aurora', name: 'Lục Bảo Cực Quang', mode: 'custom', accent: '#10b981', bg: '#06120f', surface: '#0b1d19' },
-    { id: 'cyber_rose', name: 'Cyberpunk Rose', mode: 'custom', accent: '#ff2d55', bg: '#140818', surface: '#221029' },
-    { id: 'pure_light', name: 'Trắng Tinh Khôi', mode: 'light', accent: '#e11d48', bg: '#f4f5f8', surface: '#ffffff' }
+    {
+      id: 'noir_obsidian',
+      name: 'Editorial Noir',
+      dark: { accent: '#e5482e', accent2: '#f25a40', bg: '#0a0a0c', surface: '#121216' },
+      light: { accent: '#d9381e', accent2: '#b91c1c', bg: '#f5f2eb', surface: '#ffffff' }
+    },
+    {
+      id: 'noir_crimson',
+      name: 'Noir Crimson',
+      dark: { accent: '#f43f5e', accent2: '#fb7185', bg: '#0b080b', surface: '#151015' },
+      light: { accent: '#e11d48', accent2: '#be123c', bg: '#fdf2f4', surface: '#ffffff' }
+    },
+    {
+      id: 'noir_oled',
+      name: 'Cinema OLED',
+      dark: { accent: '#f97316', accent2: '#fb923c', bg: '#000000', surface: '#0a0a0c' },
+      light: { accent: '#ea580c', accent2: '#c2410c', bg: '#fafaf9', surface: '#ffffff' }
+    },
+    {
+      id: 'noir_matcha',
+      name: 'Matcha Noir',
+      dark: { accent: '#34d399', accent2: '#10b981', bg: '#090e0b', surface: '#111a14' },
+      light: { accent: '#059669', accent2: '#047857', bg: '#f0f7f2', surface: '#ffffff' }
+    },
+    {
+      id: 'noir_indigo',
+      name: 'Midnight Noir',
+      dark: { accent: '#6366f1', accent2: '#818cf8', bg: '#090b12', surface: '#111522' },
+      light: { accent: '#4f46e5', accent2: '#4338ca', bg: '#f3f5fc', surface: '#ffffff' }
+    },
+    {
+      id: 'noir_backrooms',
+      name: 'Backrooms (Level 0)',
+      dark: { accent: '#d4b84a', accent2: '#a1862a', bg: '#15130b', surface: '#1f1c11' },
+      light: { accent: '#9e7614', accent2: '#7a5a0d', bg: '#e6dcad', surface: '#efe7c2' }
+    }
   ];
+
+  const LEGACY_THEME_PRESET_MAP = {
+    crimson_violet: { id: 'noir_obsidian', mode: null },
+    'apple-dark': { id: 'noir_obsidian', mode: 'dark' },
+    netflix_oled: { id: 'noir_oled', mode: 'dark' },
+    oled: { id: 'noir_oled', mode: 'dark' },
+    midnight_indigo: { id: 'noir_indigo', mode: 'dark' },
+    emerald_aurora: { id: 'noir_matcha', mode: 'dark' },
+    cyber_rose: { id: 'noir_crimson', mode: 'dark' },
+    pure_light: { id: 'noir_obsidian', mode: 'light' },
+    'pure-light': { id: 'noir_obsidian', mode: 'light' }
+  };
+
+  const DEFAULT_THEME_PREFS = {
+    themeMode: 'dark',
+    presetId: 'noir_obsidian',
+    accent: '#e5482e',
+    accent2: '#f25a40',
+    bg: '#0a0a0c',
+    surface: '#121216'
+  };
+
+  function normalizeThemePrefs(rawPrefs) {
+    const p = Object.assign({}, DEFAULT_THEME_PREFS, rawPrefs || {});
+    const legacy = LEGACY_THEME_PRESET_MAP[p.presetId];
+    if (legacy) {
+      p.presetId = legacy.id;
+      const mode = legacy.mode || (p.themeMode === 'light' ? 'light' : 'dark');
+      p.themeMode = mode;
+      const pr = THEME_PRESETS.find(x => x.id === legacy.id) || THEME_PRESETS[0];
+      const pal = mode === 'light' ? pr.light : pr.dark;
+      p.accent = pal.accent;
+      p.accent2 = pal.accent2;
+      p.bg = pal.bg;
+      p.surface = pal.surface;
+    } else if (p.presetId !== 'custom') {
+      const pr = THEME_PRESETS.find(x => x.id === p.presetId);
+      if (pr) {
+        const mode = p.themeMode === 'light' ? 'light' : 'dark';
+        p.themeMode = mode;
+        const pal = mode === 'light' ? pr.light : pr.dark;
+        p.accent = pal.accent;
+        p.accent2 = pal.accent2;
+        p.bg = pal.bg;
+        p.surface = pal.surface;
+      } else {
+        p.presetId = 'noir_obsidian';
+        p.themeMode = p.themeMode === 'light' ? 'light' : 'dark';
+        const pal = p.themeMode === 'light' ? THEME_PRESETS[0].light : THEME_PRESETS[0].dark;
+        Object.assign(p, pal);
+      }
+    }
+    if (!p.accent2) p.accent2 = p.accent;
+    return p;
+  }
 
   const ACCENT_PRESETS = [
     { id: 'crimson', name: 'Đỏ', hex: '#FA2D48' },
@@ -121,12 +206,7 @@
     epProgress: safeJsonParse(localStorage.getItem('mf.epProgress') || '{}', {}),
     favorites: [],
     blocked: safeJsonParse(localStorage.getItem('mf.blocked') || '[]', []),
-    prefs: Object.assign({
-      themeMode: 'dark',
-      presetId: 'apple-dark',
-      accent: '#FA2D48',
-      bg: '#121214',
-      surface: '#1C1C1E',
+    prefs: normalizeThemePrefs(Object.assign({
       ambient: true,
       phoneCols: 3,
       autoCutAds: true,
@@ -135,7 +215,7 @@
       uiLang: 'vi',
       defaultSubLang: 'vi',
       langOnboarded: false
-    }, safeJsonParse(localStorage.getItem('mf.prefs') || '{}', {})),
+    }, safeJsonParse(localStorage.getItem('mf.prefs') || '{}', {}))),
     desktop: { width: 1180, height: 760, fullscreen: false, maximized: false, layoutMode: 'desktop', monitorName: 'Primary', refreshRateHz: 60 },
     appInfo: { ok: true, os: 'windows', arch: 'x86_64', pkgFormat: 'exe', version: APP_VERSION, build: APP_BUILD },
     updateInfo: null,
@@ -255,7 +335,7 @@
   }
 
   function hexLuminance(hex) {
-    const h = (hex || '#121214').replace('#', '');
+    const h = (hex || '#0a0a0c').replace('#', '');
     if (h.length !== 6) return 0;
     const r = parseInt(h.slice(0, 2), 16) / 255;
     const g = parseInt(h.slice(2, 4), 16) / 255;
@@ -263,35 +343,97 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
 
+  function accentInkForHex(hex) {
+    return hexLuminance(hex) > 0.55 ? '#0a0a0c' : '#ffffff';
+  }
+
   function resolvedPalette() {
     const p = state.prefs;
-    let bg = p.bg, surface = p.surface, accent = p.accent;
-    if (p.themeMode === 'oled') { bg = '#000000'; surface = '#161618'; }
-    else if (p.themeMode === 'dark') { bg = '#121214'; surface = '#1C1C1E'; }
-    else if (p.themeMode === 'light') { bg = '#F4F4F7'; surface = '#FFFFFF'; }
-    else if (p.themeMode === 'system') {
-      const isLightSys = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-      bg = isLightSys ? '#F4F4F7' : '#121214';
-      surface = isLightSys ? '#FFFFFF' : '#1C1C1E';
+    let isLight = p.themeMode === 'light';
+    if (p.themeMode === 'system') {
+      isLight = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    } else if (p.presetId === 'custom' || p.themeMode === 'custom') {
+      isLight = hexLuminance(p.bg) > 0.55;
     }
-    const isLight = hexLuminance(bg) > 0.55;
-    return { bg, surface, accent, isLight };
+
+    if (p.presetId !== 'custom') {
+      const legacy = LEGACY_THEME_PRESET_MAP[p.presetId];
+      const pid = legacy ? legacy.id : p.presetId;
+      const pr = THEME_PRESETS.find(x => x.id === pid) || THEME_PRESETS[0];
+      const pol = isLight ? pr.light : pr.dark;
+      return {
+        presetId: pr.id,
+        presetName: pr.name,
+        bg: pol.bg,
+        surface: pol.surface,
+        accent: pol.accent,
+        accent2: pol.accent2,
+        accentInk: accentInkForHex(pol.accent),
+        isLight
+      };
+    }
+
+    const accent = p.accent || '#e5482e';
+    const accent2 = p.accent2 || accent;
+    const bg = p.bg || (isLight ? '#f5f2eb' : '#0a0a0c');
+    const surface = p.surface || (isLight ? '#ffffff' : '#121216');
+    return {
+      presetId: 'custom',
+      presetName: 'Tuỳ chỉnh',
+      bg,
+      surface,
+      accent,
+      accent2,
+      accentInk: accentInkForHex(accent),
+      isLight: hexLuminance(bg) > 0.55
+    };
   }
 
   function applyTheme() {
     const pal = resolvedPalette();
     const root = document.documentElement.style;
     root.setProperty('--accent', pal.accent);
+    root.setProperty('--accent2', pal.accent2);
+    root.setProperty('--accent-ink', pal.accentInk);
     root.setProperty('--bg', pal.bg);
     root.setProperty('--surface', pal.surface);
-    root.setProperty('--text-primary', pal.isLight ? '#16161C' : '#FFFFFF');
+    root.setProperty('--text-primary', pal.isLight ? '#16161C' : '#F5F5F7');
     root.setProperty('--text-secondary', pal.isLight ? '#5C5C69' : '#A4A4AD');
-    root.setProperty('--card-fill', pal.isLight ? 'rgba(0,0,0,0.045)' : 'rgba(255,255,255,0.075)');
+    root.setProperty('--card-fill', pal.isLight ? 'rgba(0,0,0,0.045)' : 'rgba(255,255,255,0.065)');
     root.setProperty('--card-stroke', pal.isLight ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.11)');
-    root.setProperty('--sidebar-bg', pal.isLight ? 'rgba(244,244,247,0.9)' : 'rgba(20,20,24,0.88)');
+    root.setProperty('--sidebar-bg', pal.isLight ? 'rgba(244,242,235,0.92)' : 'rgba(16,16,20,0.90)');
     root.setProperty('--phone-cols', String(state.prefs.phoneCols || 3));
     const amb = document.getElementById('ambientBackdrop');
     if (amb) amb.style.display = state.prefs.ambient ? 'block' : 'none';
+  }
+
+  function applyServerTheme(tc) {
+    if (!tc || typeof tc !== 'object') return;
+    const rawPid = String(tc.presetId || '').trim();
+    const legacy = LEGACY_THEME_PRESET_MAP[rawPid];
+    const mappedPid = legacy ? legacy.id : rawPid;
+    const preset = THEME_PRESETS.find(x => x.id === mappedPid);
+    const inferredLight = legacy?.mode === 'light'
+      ? true
+      : (legacy?.mode === 'dark' ? false : (tc.bg ? hexLuminance(tc.bg) > 0.55 : false));
+
+    if (preset) {
+      const pol = inferredLight ? preset.light : preset.dark;
+      state.prefs.presetId = preset.id;
+      state.prefs.themeMode = inferredLight ? 'light' : 'dark';
+      state.prefs.accent = tc.accent && !legacy ? tc.accent : pol.accent;
+      state.prefs.accent2 = tc.accent2 && !legacy ? tc.accent2 : pol.accent2;
+      state.prefs.bg = tc.bg && !legacy ? tc.bg : pol.bg;
+      state.prefs.surface = tc.surface && !legacy ? tc.surface : pol.surface;
+    } else {
+      state.prefs.presetId = 'custom';
+      state.prefs.themeMode = inferredLight ? 'light' : 'dark';
+      if (tc.accent) state.prefs.accent = tc.accent;
+      if (tc.accent2 || tc.accent) state.prefs.accent2 = tc.accent2 || tc.accent;
+      if (tc.bg) state.prefs.bg = tc.bg;
+      if (tc.surface) state.prefs.surface = tc.surface;
+    }
+    savePrefs();
   }
 
   function resolveImg(raw) {
@@ -415,12 +557,7 @@
       const me = await api('/api/auth/me');
       state.user = me.user || null;
       if (state.user?.themeConfig) {
-        const tc = state.user.themeConfig;
-        if (tc.accent) state.prefs.accent = tc.accent;
-        if (tc.bg) state.prefs.bg = tc.bg;
-        if (tc.surface) state.prefs.surface = tc.surface;
-        if (tc.presetId) state.prefs.presetId = tc.presetId;
-        savePrefs();
+        applyServerTheme(state.user.themeConfig);
       }
       await refreshLibrary();
     } catch {
@@ -1471,7 +1608,7 @@ async function confirmSecretMode() {
     if (state.settingsSubPage === 'theme') return renderThemeSubPage();
     if (state.settingsSubPage === 'monitor') return renderMonitorSubPage();
 
-    const modeLabels = { system: 'Hệ thống', light: 'Sáng', dark: 'Tối', oled: 'Đen OLED', custom: 'Tuỳ chỉnh' };
+    const pal = resolvedPalette();
     return `
       <div class="settings-wrap">
         <div class="settings-section">
@@ -1517,7 +1654,7 @@ async function confirmSecretMode() {
             <div class="s-row clickable" data-subpage="theme">
               <div>
                 <div style="font-weight:700">Giao diện & Chủ đề</div>
-                <div class="s-sub">Xem trước trực tiếp (${modeLabels[state.prefs.themeMode] || 'Tối'})</div>
+                <div class="s-sub">Xem trước trực tiếp (${esc(pal.presetName)} • ${pal.isLight ? 'Sáng' : 'Tối'})</div>
               </div>
               <span style="color:var(--accent);display:inline-flex">${svgIcon('chevRight', 16)}</span>
             </div>
@@ -1579,8 +1716,10 @@ async function confirmSecretMode() {
 
   function renderThemeSubPage() {
     const pal = resolvedPalette();
-    const txt = pal.isLight ? '#16161C' : '#FFFFFF';
+    const txt = pal.isLight ? '#16161C' : '#F5F5F7';
     const subTxt = pal.isLight ? '#5C5C69' : '#A4A4AD';
+    const polKey = pal.isLight ? 'light' : 'dark';
+    const previewBorder = pal.isLight ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.12)';
     return `
       <div class="settings-wrap">
         <button class="detail-back" data-subpage="main">${svgIcon('back', 14)}<span>Cài đặt</span></button>
@@ -1588,30 +1727,30 @@ async function confirmSecretMode() {
 
         <div class="taurus-frame" style="background:${pal.bg};color:${txt}">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <span style="font-size:11px;font-weight:700;color:${subTxt}">XEM TRƯỚC TRỰC TIẾP</span>
-            <span style="font-size:10.5px;padding:2px 8px;border-radius:999px;background:${pal.accent};color:#fff;font-weight:700">${esc(state.prefs.themeMode.toUpperCase())}</span>
+            <span style="font-size:11px;font-weight:700;color:${subTxt}">XEM TRƯỚC TRỰC TIẾP • ${esc(pal.presetName.toUpperCase())}</span>
+            <span style="font-size:10.5px;padding:2px 8px;border-radius:999px;background:${pal.accent};color:${pal.accentInk};font-weight:700">${pal.isLight ? 'SÁNG' : 'TỐI'}</span>
           </div>
-          <div class="taurus-hero">
+          <div class="taurus-hero" style="border-color:${previewBorder}">
             <div style="font-size:9.5px;font-weight:800;color:${pal.accent};margin-bottom:3px">PHIM MỚI / FHD</div>
             <div style="font-size:15px;font-weight:800;margin-bottom:8px">Thanh Gươm Diệt Quỷ</div>
             <div style="display:flex;gap:8px">
-              <span style="display:inline-flex;align-items:center;gap:5px;background:${pal.accent};color:#fff;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700">${svgIcon('play', 11)}<span>Xem ngay</span></span>
-              <span style="display:inline-flex;align-items:center;gap:5px;background:${pal.surface};color:${txt};padding:5px 12px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,0.12)">${svgIcon('plus', 11)}<span>Tủ phim</span></span>
+              <span style="display:inline-flex;align-items:center;gap:5px;background:${pal.accent};color:${pal.accentInk};padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700">${svgIcon('play', 11)}<span>Xem ngay</span></span>
+              <span style="display:inline-flex;align-items:center;gap:5px;background:${pal.surface};color:${txt};padding:5px 12px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid ${previewBorder}">${svgIcon('plus', 11)}<span>Tủ phim</span></span>
             </div>
           </div>
           <div class="taurus-cards">
-            <div class="taurus-card" style="background:${pal.surface}">
+            <div class="taurus-card" style="background:${pal.surface};border-color:${previewBorder}">
               <div class="taurus-poster" style="background:linear-gradient(135deg,${pal.accent}55,${pal.surface})"></div>
               <div style="font-size:11.5px;font-weight:700">Interstellar</div>
               <div style="font-size:10px;color:${subTxt}">2014 / Vietsub</div>
             </div>
-            <div class="taurus-card" style="background:${pal.surface}">
-              <div class="taurus-poster" style="background:linear-gradient(135deg,#0A84FF55,${pal.surface})"></div>
+            <div class="taurus-card" style="background:${pal.surface};border-color:${previewBorder}">
+              <div class="taurus-poster" style="background:linear-gradient(135deg,${pal.accent2}55,${pal.surface})"></div>
               <div style="font-size:11.5px;font-weight:700">Dune: Part Two</div>
               <div style="font-size:10px;color:${subTxt}">2024 / FHD</div>
             </div>
           </div>
-          <div class="taurus-nav" style="background:${pal.surface}">
+          <div class="taurus-nav" style="background:${pal.surface};border-color:${previewBorder}">
             <span style="color:${pal.accent}">Trang chủ</span>
             <span style="color:${subTxt}">Tìm kiếm</span>
             <span style="color:${subTxt}">Tủ phim</span>
@@ -1622,29 +1761,28 @@ async function confirmSecretMode() {
         <div class="settings-card">
           <div class="s-row">
             <span>Chế độ giao diện</span>
-            <select id="selThemeMode">
-              <option value="system" ${state.prefs.themeMode==='system'?'selected':''}>Tự động</option>
-              <option value="dark" ${state.prefs.themeMode==='dark'?'selected':''}>Tối</option>
-              <option value="oled" ${state.prefs.themeMode==='oled'?'selected':''}>Đen OLED</option>
-              <option value="light" ${state.prefs.themeMode==='light'?'selected':''}>Sáng</option>
-              <option value="custom" ${state.prefs.themeMode==='custom'?'selected':''}>Tuỳ chỉnh</option>
-            </select>
+            <div class="seg-tabs" style="grid-template-columns:repeat(2,1fr);margin:0;min-width:168px">
+              <button type="button" class="seg-btn ${!pal.isLight ? 'active' : ''}" data-theme-polarity="dark">Tối</button>
+              <button type="button" class="seg-btn ${pal.isLight ? 'active' : ''}" data-theme-polarity="light">Sáng</button>
+            </div>
           </div>
           <div class="s-row" style="flex-direction:column;align-items:stretch">
-            <div style="font-size:12px;color:var(--text-secondary);margin-bottom:6px">Bộ giao diện gợi ý</div>
-            <div class="chips-row" style="margin:0">
-              ${THEME_PRESETS.map(pr => `<button class="chip ${state.prefs.presetId===pr.id?'active':''}" data-preset="${pr.id}">${esc(pr.name)}</button>`).join('')}
+            <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">6 Bộ chủ đề Editorial Noir</div>
+            <div class="theme-preset-grid">
+              ${THEME_PRESETS.map(pr => {
+                const pColors = pr[polKey];
+                const isAct = pal.presetId === pr.id;
+                return `<button type="button" class="theme-preset-btn ${isAct ? 'active' : ''}" data-preset="${pr.id}">
+                  <span class="theme-preset-swatch" style="background:${pColors.bg}"><span class="theme-preset-swatch-dot" style="background:${pColors.accent}"></span></span>
+                  <span>${esc(pr.name)}</span>
+                </button>`;
+              }).join('')}
             </div>
           </div>
-          <div class="s-row">
-            <span>Màu chủ đạo</span>
-            <div class="swatch-row">
-              ${ACCENT_PRESETS.map(a => `<button class="swatch ${state.prefs.accent.toLowerCase()===a.hex.toLowerCase()?'active':''}" style="background:${a.hex}" data-accent="${a.hex}" title="${a.name}"></button>`).join('')}
-            </div>
-          </div>
-          <div class="s-row"><span>Màu nhấn tuỳ chỉnh</span><input type="color" id="pickAccent" value="${esc(state.prefs.accent)}" /></div>
-          <div class="s-row"><span>Màu nền tuỳ chỉnh</span><input type="color" id="pickBg" value="${esc(state.prefs.bg)}" /></div>
-          <div class="s-row"><span>Màu thẻ / bề mặt</span><input type="color" id="pickSurface" value="${esc(state.prefs.surface)}" /></div>
+          <div class="s-row"><span>Màu nhấn chính (Accent)</span><input type="color" id="pickAccent" value="${esc(pal.accent)}" /></div>
+          <div class="s-row"><span>Màu nhấn phụ (Accent 2)</span><input type="color" id="pickAccent2" value="${esc(pal.accent2)}" /></div>
+          <div class="s-row"><span>Màu nền tuỳ chỉnh</span><input type="color" id="pickBg" value="${esc(pal.bg)}" /></div>
+          <div class="s-row"><span>Màu thẻ / bề mặt</span><input type="color" id="pickSurface" value="${esc(pal.surface)}" /></div>
           <div class="s-row"><span>Ánh nền theo ảnh phim</span><input type="checkbox" id="chkAmbient" ${state.prefs.ambient?'checked':''} /></div>
           ${state.user ? `<div class="s-row clickable" id="btnSyncTheme"><span style="display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:700">${svgIcon('cloudUp', 15)}<span>Đồng bộ lên tài khoản</span></span></div>` : ''}
         </div>
@@ -1965,6 +2103,40 @@ async function confirmSecretMode() {
     }
   }
 
+  const ASPECT_STORAGE_KEY = 'mf.playerAspect';
+  const ASPECT_PRESETS = [
+    { id: 'fit', label: 'Gốc', ratio: 0 },
+    { id: 'fill', label: 'Tràn viền', ratio: 0 },
+    { id: 'stretch', label: 'Kéo đầy', ratio: 0 },
+    { id: '16:9', label: '16:9', ratio: 16 / 9 },
+    { id: '18:9', label: '18:9', ratio: 18 / 9 },
+    { id: '21:9', label: '21:9', ratio: 21 / 9 },
+    { id: '4:3', label: '4:3', ratio: 4 / 3 },
+    { id: 'free', label: 'Tự do', ratio: 0 }
+  ];
+
+  function loadSavedAspectState() {
+    const raw = safeJsonParse(localStorage.getItem(ASPECT_STORAGE_KEY) || '{}', {});
+    const validIds = ASPECT_PRESETS.map(p => p.id);
+    const mode = validIds.includes(raw.mode) ? raw.mode : 'fit';
+    const clampScale = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(2.0, Math.max(0.5, Math.round(n * 100) / 100)) : 1.0;
+    };
+    const ratioW = Math.min(100, Math.max(1, Number(raw.ratioW) || 16));
+    const ratioH = Math.min(100, Math.max(1, Number(raw.ratioH) || 9));
+    const customRatio = Number.isFinite(Number(raw.customRatio)) && Number(raw.customRatio) > 0 ? Number(raw.customRatio) : 0;
+    return {
+      mode,
+      zoom: clampScale(raw.zoom ?? 1.0),
+      scaleX: clampScale(raw.scaleX ?? 1.0),
+      scaleY: clampScale(raw.scaleY ?? 1.0),
+      ratioW,
+      ratioH,
+      customRatio
+    };
+  }
+
   const playerCtrl = (() => {
     let active = null;
 
@@ -1972,6 +2144,8 @@ async function confirmSecretMode() {
       isOpen: () => !!active,
       isDrawerOpen: () => !!(active && active.drawerOpen),
       closeDrawer: () => { if (active) active.setDrawer(false); },
+      isAspectOpen: () => !!(active && active.aspectOpen),
+      closeAspect: () => { if (active) active.setAspectPopover(false); },
       close: () => { if (active) active.close(); },
       togglePlay: () => { if (active) active.togglePlay(); },
       seekBy: (sec) => { if (active) active.seekBy(sec); },
@@ -2001,6 +2175,9 @@ async function confirmSecretMode() {
     let lastSave = -999;
     let drawerOpen = false;
     let drawerFilter = '';
+    let aspectPopoverOpen = false;
+    let aspectState = loadSavedAspectState();
+    let aspectResizeObserver = null;
     let hudTimer = null;
     let flashTimer = null;
     let draggingScrub = false;
@@ -2099,11 +2276,48 @@ async function confirmSecretMode() {
                 <option value="1.5">1.5x</option>
                 <option value="2">2.0x</option>
               </select>
-              <button class="p-btn" id="btnPlayerAspect">Tỉ lệ: Gốc</button>
+              <button class="p-btn" id="btnPlayerAspect" type="button" aria-expanded="false" aria-controls="playerAspectPopover">Tỉ lệ: Gốc</button>
               <button class="p-btn" id="btnFailover">Đổi luồng</button>
               <button class="p-btn p-btn-icon" id="btnPlayerPip" title="Hình trong hình (PiP)">${svgIcon('pip', 15)}</button>
               <button class="p-btn p-btn-icon ${state.desktop.fullscreen ? 'active' : ''}" id="btnPlayerFullscreen" title="Toàn màn hình (F / F11 / Tay cầm X)">${svgIcon(state.desktop.fullscreen ? 'unfullscreen' : 'fullscreen', 15)}</button>
             </div>
+          </div>
+        </div>
+
+        <div class="player-aspect-popover hidden" id="playerAspectPopover" role="dialog" aria-label="Tuỳ chỉnh tỉ lệ khung hình">
+          <div class="aspect-pop-hdr">
+            <strong>Tỉ lệ &amp; Khung hình</strong>
+            <button type="button" class="p-btn p-btn-icon" id="btnCloseAspectPopover" title="Đóng">${svgIcon('close', 13)}</button>
+          </div>
+          <div class="aspect-presets-grid" id="aspectPresetsGrid">
+            ${ASPECT_PRESETS.map(p => `<button type="button" class="aspect-preset-btn" data-aspect-preset="${p.id}">${esc(p.label)}</button>`).join('')}
+          </div>
+          ${[
+            { key: 'zoom', label: 'Phóng to (Zoom)' },
+            { key: 'scaleX', label: 'Kéo ngang (X)' },
+            { key: 'scaleY', label: 'Kéo dọc (Y)' }
+          ].map(item => `
+            <div class="aspect-slider-row">
+              <div class="aspect-slider-top">
+                <span>${item.label}</span>
+                <strong id="aspectVal_${item.key}">100%</strong>
+              </div>
+              <div class="aspect-slider-ctrl">
+                <button type="button" class="aspect-step-btn" data-aspect-step="${item.key}:-0.05">-5%</button>
+                <input type="range" class="aspect-range" id="aspectRange_${item.key}" data-aspect-range="${item.key}" min="50" max="200" step="1" value="100" aria-label="${item.label}" />
+                <button type="button" class="aspect-step-btn" data-aspect-step="${item.key}:0.05">+5%</button>
+              </div>
+            </div>
+          `).join('')}
+          <div class="aspect-custom-row">
+            <span style="font-size:11.5px;color:rgba(255,255,255,0.78);margin-right:auto">Tỉ lệ W : H</span>
+            <input type="number" class="aspect-num-input" id="aspectRatioW" min="1" max="100" step="0.1" value="${aspectState.ratioW}" aria-label="Tỉ lệ ngang W" />
+            <span style="font-weight:700">:</span>
+            <input type="number" class="aspect-num-input" id="aspectRatioH" min="1" max="100" step="0.1" value="${aspectState.ratioH}" aria-label="Tỉ lệ dọc H" />
+            <button type="button" class="p-btn" id="btnApplyAspectRatio">Áp dụng</button>
+          </div>
+          <div class="aspect-pop-footer">
+            <button type="button" class="p-btn" id="btnResetAspect" style="width:100%">Đặt lại 100%</button>
           </div>
         </div>
 
@@ -2158,9 +2372,9 @@ async function confirmSecretMode() {
     function wakeHud() {
       overlay.classList.remove('hud-hidden');
       clearTimeout(hudTimer);
-      if (!video.paused && !drawerOpen && !draggingScrub) {
+      if (!video.paused && !drawerOpen && !aspectPopoverOpen && !draggingScrub) {
         hudTimer = setTimeout(() => {
-          if (!video.paused && !drawerOpen && !draggingScrub) {
+          if (!video.paused && !drawerOpen && !aspectPopoverOpen && !draggingScrub) {
             overlay.classList.add('hud-hidden');
           }
         }, 3000);
@@ -2833,6 +3047,7 @@ async function confirmSecretMode() {
 
     let onWindowPointerMove = null;
     let onWindowPointerUp = null;
+    let onAspectStageResize = null;
 
     function closePlayer() {
       activeStreamToken++;
@@ -2840,6 +3055,8 @@ async function confirmSecretMode() {
       clearTimeout(hudTimer);
       clearTimeout(flashTimer);
       cancelAnimationFrame(scrubMoveRaf);
+      if (aspectResizeObserver) { aspectResizeObserver.disconnect(); aspectResizeObserver = null; }
+      if (onAspectStageResize) window.removeEventListener('resize', onAspectStageResize);
       if (onWindowPointerMove) window.removeEventListener('pointermove', onWindowPointerMove);
       if (onWindowPointerUp) {
         window.removeEventListener('pointerup', onWindowPointerUp);
@@ -2866,12 +3083,15 @@ async function confirmSecretMode() {
     overlay.addEventListener('mousemove', wakeHud);
     const topbarEl = document.getElementById('playerTopbar');
     const bottomHudEl = document.getElementById('playerBottomHud');
-    [topbarEl, bottomHudEl].forEach(el => {
+    const aspectPopEl = document.getElementById('playerAspectPopover');
+    const btnAspect = document.getElementById('btnPlayerAspect');
+    [topbarEl, bottomHudEl, aspectPopEl].forEach(el => {
       if (!el) return;
       el.addEventListener('click', (e) => e.stopPropagation());
       el.addEventListener('dblclick', (e) => e.stopPropagation());
     });
     stage.addEventListener('click', () => {
+      if (aspectPopoverOpen) { setAspectPopover(false); return; }
       if (drawerOpen) { setDrawer(false); return; }
       togglePlay();
     });
@@ -2917,21 +3137,158 @@ async function confirmSecretMode() {
       wakeHud();
     };
 
-    const aspects = [
-      ['fit', 'Gốc', ''],
-      ['16x9', '16:9', 'aspect-16x9'],
-      ['4x3', '4:3', 'aspect-4x3'],
-      ['21x9', '21:9', 'aspect-21x9'],
-      ['fill', 'Tràn viền', 'aspect-fill']
-    ];
-    let aIdx = 0;
-    document.getElementById('btnPlayerAspect').onclick = () => {
-      aIdx = (aIdx + 1) % aspects.length;
-      const [, lbl, cls] = aspects[aIdx];
-      stage.className = 'player-stage ' + cls;
-      document.getElementById('btnPlayerAspect').textContent = 'Tỉ lệ: ' + lbl;
+    function clampAspectScale(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(2.0, Math.max(0.5, Math.round(n * 100) / 100)) : 1.0;
+    }
+
+    function applyAspectTransform(persist = true) {
+      if (persist) {
+        localStorage.setItem(ASPECT_STORAGE_KEY, JSON.stringify(aspectState));
+      }
+      const preset = ASPECT_PRESETS.find(p => p.id === aspectState.mode) || ASPECT_PRESETS[0];
+      const targetRatio = aspectState.mode === 'free' ? (aspectState.customRatio || 0) : (preset.ratio || 0);
+
+      if (aspectState.mode === 'fill') {
+        stage.className = 'player-stage aspect-fill';
+        video.style.width = '100%';
+        video.style.height = '100%';
+      } else if (aspectState.mode === 'stretch') {
+        stage.className = 'player-stage aspect-stretch';
+        video.style.width = '100%';
+        video.style.height = '100%';
+      } else if (targetRatio > 0) {
+        stage.className = 'player-stage aspect-ratio';
+        const sw = stage.clientWidth || overlay.clientWidth || window.innerWidth;
+        const sh = stage.clientHeight || overlay.clientHeight || window.innerHeight;
+        if (sw > 0 && sh > 0) {
+          if (sw / sh > targetRatio) {
+            video.style.height = '100%';
+            video.style.width = `${(((targetRatio * sh) / sw) * 100).toFixed(4)}%`;
+          } else {
+            video.style.width = '100%';
+            video.style.height = `${((sw / (targetRatio * sh)) * 100).toFixed(4)}%`;
+          }
+        } else {
+          video.style.width = '100%';
+          video.style.height = '100%';
+        }
+      } else {
+        stage.className = 'player-stage';
+        video.style.width = '100%';
+        video.style.height = '100%';
+      }
+
+      const sx = Math.round(aspectState.zoom * aspectState.scaleX * 1000) / 1000;
+      const sy = Math.round(aspectState.zoom * aspectState.scaleY * 1000) / 1000;
+      video.style.transform = (sx === 1 && sy === 1) ? '' : `scale(${sx}, ${sy})`;
+
+      let baseLabel = preset.label;
+      if (aspectState.mode === 'free' && aspectState.customRatio > 0) {
+        baseLabel = `${aspectState.ratioW}:${aspectState.ratioH}`;
+      }
+      const zoomPct = Math.round(aspectState.zoom * 100);
+      const isModified = aspectState.mode !== 'fit' || aspectState.zoom !== 1 || aspectState.scaleX !== 1 || aspectState.scaleY !== 1;
+      if (btnAspect) {
+        btnAspect.textContent = zoomPct !== 100 ? `Tỉ lệ: ${baseLabel} (${zoomPct}%)` : `Tỉ lệ: ${baseLabel}`;
+        btnAspect.classList.toggle('active', aspectPopoverOpen || isModified);
+        btnAspect.setAttribute('aria-expanded', String(aspectPopoverOpen));
+      }
+
+      if (aspectPopEl) {
+        aspectPopEl.querySelectorAll('[data-aspect-preset]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.aspectPreset === aspectState.mode);
+        });
+        ['zoom', 'scaleX', 'scaleY'].forEach(key => {
+          const pct = Math.round(aspectState[key] * 100);
+          const lblEl = document.getElementById(`aspectVal_${key}`);
+          const rngEl = document.getElementById(`aspectRange_${key}`);
+          if (lblEl) lblEl.textContent = `${pct}%`;
+          if (rngEl && document.activeElement !== rngEl) rngEl.value = String(pct);
+        });
+        const wInp = document.getElementById('aspectRatioW');
+        const hInp = document.getElementById('aspectRatioH');
+        if (wInp && document.activeElement !== wInp) wInp.value = String(aspectState.ratioW);
+        if (hInp && document.activeElement !== hInp) hInp.value = String(aspectState.ratioH);
+      }
+    }
+
+    function setAspectPopover(open) {
+      aspectPopoverOpen = !!open;
+      if (aspectPopEl) aspectPopEl.classList.toggle('hidden', !aspectPopoverOpen);
+      if (aspectPopoverOpen && drawerOpen) setDrawer(false);
+      applyAspectTransform(false);
       wakeHud();
-    };
+      if (aspectPopoverOpen && gpInteracting && aspectPopEl) {
+        const target = aspectPopEl.querySelector('.aspect-preset-btn.active') || aspectPopEl.querySelector('.aspect-preset-btn');
+        if (target) setGamepadFocus(target, false);
+      } else if (!aspectPopoverOpen && gpFocusedEl && aspectPopEl && aspectPopEl.contains(gpFocusedEl)) {
+        clearGamepadFocus();
+      }
+    }
+
+    if (btnAspect) {
+      btnAspect.onclick = (e) => {
+        e.stopPropagation();
+        setAspectPopover(!aspectPopoverOpen);
+      };
+    }
+    const btnCloseAspect = document.getElementById('btnCloseAspectPopover');
+    if (btnCloseAspect) btnCloseAspect.onclick = () => setAspectPopover(false);
+
+    if (aspectPopEl) {
+      aspectPopEl.querySelectorAll('[data-aspect-preset]').forEach(btn => {
+        btn.onclick = () => {
+          aspectState.mode = btn.dataset.aspectPreset;
+          if (aspectState.mode !== 'free') aspectState.customRatio = 0;
+          applyAspectTransform(true);
+          wakeHud();
+        };
+      });
+      aspectPopEl.querySelectorAll('[data-aspect-range]').forEach(rng => {
+        rng.oninput = () => {
+          const key = rng.dataset.aspectRange;
+          aspectState[key] = clampAspectScale((parseFloat(rng.value) || 100) / 100);
+          applyAspectTransform(true);
+          wakeHud();
+        };
+      });
+      aspectPopEl.querySelectorAll('[data-aspect-step]').forEach(btn => {
+        btn.onclick = () => {
+          const [key, deltaStr] = String(btn.dataset.aspectStep || '').split(':');
+          if (!key) return;
+          aspectState[key] = clampAspectScale((aspectState[key] || 1) + (parseFloat(deltaStr) || 0));
+          applyAspectTransform(true);
+          wakeHud();
+        };
+      });
+      const applyCustomRatio = () => {
+        const w = Math.min(100, Math.max(1, parseFloat(document.getElementById('aspectRatioW')?.value) || 16));
+        const h = Math.min(100, Math.max(1, parseFloat(document.getElementById('aspectRatioH')?.value) || 9));
+        aspectState.ratioW = Math.round(w * 100) / 100;
+        aspectState.ratioH = Math.round(h * 100) / 100;
+        aspectState.customRatio = aspectState.ratioW / aspectState.ratioH;
+        aspectState.mode = 'free';
+        applyAspectTransform(true);
+        wakeHud();
+      };
+      const btnApplyRatio = document.getElementById('btnApplyAspectRatio');
+      if (btnApplyRatio) btnApplyRatio.onclick = applyCustomRatio;
+      const btnResetAspect = document.getElementById('btnResetAspect');
+      if (btnResetAspect) btnResetAspect.onclick = () => {
+        aspectState = { mode: 'fit', zoom: 1.0, scaleX: 1.0, scaleY: 1.0, ratioW: 16, ratioH: 9, customRatio: 0 };
+        applyAspectTransform(true);
+        wakeHud();
+      };
+    }
+
+    onAspectStageResize = () => applyAspectTransform(false);
+    window.addEventListener('resize', onAspectStageResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      aspectResizeObserver = new ResizeObserver(() => applyAspectTransform(false));
+      aspectResizeObserver.observe(stage);
+    }
+    applyAspectTransform(false);
 
     document.getElementById('btnFailover').onclick = () => {
       const ep = currentEp();
@@ -3148,6 +3505,8 @@ async function confirmSecretMode() {
     playerCtrl._setActive({
       get drawerOpen() { return drawerOpen; },
       setDrawer,
+      get aspectOpen() { return aspectPopoverOpen; },
+      setAspectPopover,
       close: closePlayer,
       togglePlay,
       seekBy,
@@ -3508,6 +3867,7 @@ async function confirmSecretMode() {
               state.token = r.token;
               state.user = r.user;
               localStorage.setItem('mf.token', r.token);
+              if (r.user?.themeConfig) applyServerTheme(r.user.themeConfig);
               await refreshLibrary();
               updateAccountUI();
               root.innerHTML = '';
@@ -3761,37 +4121,82 @@ async function confirmSecretMode() {
     if (selCols) selCols.onchange = () => { state.prefs.phoneCols = parseInt(selCols.value, 10) || 3; savePrefs(); render(); };
     const btnReset = document.getElementById('btnResetPrefs');
     if (btnReset) btnReset.onclick = () => {
-      state.prefs = { themeMode: 'dark', presetId: 'apple-dark', accent: '#FA2D48', bg: '#121214', surface: '#1C1C1E', ambient: true, phoneCols: 3, autoCutAds: true, introSkip: 'button', autoNext: true };
+      state.prefs = normalizeThemePrefs({
+        ambient: true,
+        phoneCols: 3,
+        autoCutAds: true,
+        introSkip: 'button',
+        autoNext: true,
+        uiLang: state.prefs.uiLang || 'vi',
+        defaultSubLang: state.prefs.defaultSubLang || 'vi',
+        langOnboarded: state.prefs.langOnboarded
+      });
       savePrefs(); toast('Đã đặt lại mặc định'); render();
     };
     const btnChkUpd = document.getElementById('btnCheckUpdates');
     if (btnChkUpd) btnChkUpd.onclick = () => checkDesktopForUpdates(true);
 
-    const selTm = document.getElementById('selThemeMode');
-    if (selTm) selTm.onchange = () => { state.prefs.themeMode = selTm.value; savePrefs(); render(); };
+    mc.querySelectorAll('[data-theme-polarity]').forEach(el => {
+      el.onclick = () => {
+        const nextMode = el.dataset.themePolarity === 'light' ? 'light' : 'dark';
+        const curPr = THEME_PRESETS.find(p => p.id === state.prefs.presetId) || THEME_PRESETS[0];
+        const pol = nextMode === 'light' ? curPr.light : curPr.dark;
+        state.prefs.presetId = curPr.id;
+        state.prefs.themeMode = nextMode;
+        state.prefs.accent = pol.accent;
+        state.prefs.accent2 = pol.accent2;
+        state.prefs.bg = pol.bg;
+        state.prefs.surface = pol.surface;
+        savePrefs(); render();
+      };
+    });
     mc.querySelectorAll('[data-preset]').forEach(el => {
       el.onclick = () => {
         const pr = THEME_PRESETS.find(p => p.id === el.dataset.preset);
         if (!pr) return;
-        state.prefs.presetId = pr.id; state.prefs.themeMode = pr.mode;
-        state.prefs.accent = pr.accent; state.prefs.bg = pr.bg; state.prefs.surface = pr.surface;
+        const isLight = resolvedPalette().isLight;
+        const pol = isLight ? pr.light : pr.dark;
+        state.prefs.presetId = pr.id;
+        state.prefs.themeMode = isLight ? 'light' : 'dark';
+        state.prefs.accent = pol.accent;
+        state.prefs.accent2 = pol.accent2;
+        state.prefs.bg = pol.bg;
+        state.prefs.surface = pol.surface;
         savePrefs(); render();
       };
     });
-    mc.querySelectorAll('[data-accent]').forEach(el => {
-      el.onclick = () => { state.prefs.accent = el.dataset.accent; savePrefs(); render(); };
-    });
     const bindColor = (id, key) => {
       const el = document.getElementById(id);
-      if (el) el.oninput = () => { state.prefs.themeMode = 'custom'; state.prefs.presetId = 'custom'; state.prefs[key] = el.value; savePrefs(); render(); };
+      if (!el) return;
+      el.oninput = () => {
+        state.prefs.presetId = 'custom';
+        state.prefs[key] = el.value;
+        state.prefs.themeMode = hexLuminance(state.prefs.bg) > 0.55 ? 'light' : 'dark';
+        savePrefs();
+      };
+      el.onchange = () => {
+        state.prefs.presetId = 'custom';
+        state.prefs[key] = el.value;
+        state.prefs.themeMode = hexLuminance(state.prefs.bg) > 0.55 ? 'light' : 'dark';
+        savePrefs(); render();
+      };
     };
     bindColor('pickAccent', 'accent');
+    bindColor('pickAccent2', 'accent2');
     bindColor('pickBg', 'bg');
     bindColor('pickSurface', 'surface');
     const btnSyncTheme = document.getElementById('btnSyncTheme');
     if (btnSyncTheme) btnSyncTheme.onclick = async () => {
       try {
-        await api('/api/user/theme', { method: 'POST', json: { presetId: state.prefs.presetId, accent: state.prefs.accent, bg: state.prefs.bg, surface: state.prefs.surface } });
+        const pal = resolvedPalette();
+        const payload = {
+          presetId: pal.presetId,
+          accent: pal.accent,
+          accent2: pal.accent2,
+          bg: pal.bg,
+          surface: pal.surface
+        };
+        await api('/api/user/theme', { method: 'POST', json: Object.assign({ themeConfig: payload }, payload) });
         toast('Đã đồng bộ giao diện lên tài khoản');
       } catch { toast('Lỗi đồng bộ giao diện'); }
     };
@@ -3855,6 +4260,11 @@ async function confirmSecretMode() {
         windowOp('unfullscreen');
         return;
       }
+      if (playerCtrl.isAspectOpen()) {
+        e.preventDefault();
+        playerCtrl.closeAspect();
+        return;
+      }
       if (playerCtrl.isDrawerOpen()) {
         e.preventDefault();
         playerCtrl.closeDrawer();
@@ -3890,7 +4300,8 @@ async function confirmSecretMode() {
       return;
     }
 
-    const activeTag = document.activeElement?.tagName;
+    const activeEl = document.activeElement;
+    const activeTag = activeEl?.tagName;
     const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
     if (isTyping) return;
 
@@ -3901,6 +4312,10 @@ async function confirmSecretMode() {
     }
 
     if (!playerCtrl.isOpen()) return;
+
+    if (e.code === 'Space' && activeTag === 'BUTTON' && activeEl?.closest('#playerAspectPopover')) {
+      return;
+    }
 
     if (e.key === 'Enter') {
       const tag = document.activeElement?.tagName;
@@ -4052,9 +4467,10 @@ async function confirmSecretMode() {
   }
 
   function getVisibleFocusableCandidates() {
+    const aspectPop = playerCtrl.isAspectOpen() ? document.getElementById('playerAspectPopover') : null;
     const modalRoot = document.getElementById('modalRoot');
     const activeModal = modalRoot && modalRoot.querySelector('.modal-card');
-    const scopeRoot = activeModal || document;
+    const scopeRoot = aspectPop || activeModal || document;
     const rawList = scopeRoot.querySelectorAll(GP_FOCUS_SELECTOR);
     const results = [];
     const maxY = window.innerHeight + 520;
@@ -4071,6 +4487,10 @@ async function confirmSecretMode() {
   }
 
   function getDefaultBrowsingFocusTarget() {
+    if (playerCtrl.isAspectOpen()) {
+      const pop = document.getElementById('playerAspectPopover');
+      return (pop && (pop.querySelector('.aspect-preset-btn.active') || pop.querySelector('button:not([disabled])'))) || null;
+    }
     const modalRoot = document.getElementById('modalRoot');
     const modalBtn = modalRoot && modalRoot.querySelector('.modal-card button:not([disabled]), .modal-card input');
     if (modalBtn) return modalBtn;
@@ -4198,6 +4618,20 @@ async function confirmSecretMode() {
 
   function dispatchGamepadDirection(dir) {
     if (playerCtrl.isOpen()) {
+      if (playerCtrl.isAspectOpen()) {
+        if (gpFocusedEl && gpFocusedEl.tagName === 'INPUT' && gpFocusedEl.type === 'range' && (dir === 'left' || dir === 'right')) {
+          const curVal = parseFloat(gpFocusedEl.value) || 100;
+          const nextVal = Math.min(200, Math.max(50, curVal + (dir === 'right' ? 5 : -5)));
+          gpFocusedEl.value = String(nextVal);
+          gpFocusedEl.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
+        if (dir === 'left') moveSpatialFocus(-1, 0);
+        else if (dir === 'right') moveSpatialFocus(1, 0);
+        else if (dir === 'up') moveSpatialFocus(0, -1);
+        else if (dir === 'down') moveSpatialFocus(0, 1);
+        return;
+      }
       if (dir === 'left') playerCtrl.seekBy(-10);
       else if (dir === 'right') playerCtrl.seekBy(10);
       else if (dir === 'up') playerCtrl.adjustVolume(0.05);
@@ -4213,6 +4647,11 @@ async function confirmSecretMode() {
   function dispatchGamepadButtonDown(btnIndex) {
     gpInteracting = true;
     if (playerCtrl.isOpen()) {
+      if (playerCtrl.isAspectOpen()) {
+        if (btnIndex === 0) activateGamepadFocusedElement();
+        else if (btnIndex === 1) { playerCtrl.closeAspect(); clearGamepadFocus(); }
+        return;
+      }
       if (btnIndex === 0) playerCtrl.togglePlay();
       else if (btnIndex === 1) playerCtrl.close();
       else if (btnIndex === 2) playerCtrl.toggleFullscreen();

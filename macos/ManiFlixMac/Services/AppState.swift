@@ -91,13 +91,15 @@ final class AppState: ObservableObject {
     func syncThemeToServer() async -> Bool {
         guard !authToken.isEmpty else { return false }
         let prefs = AppPreferences.shared
+        let pal = prefs.resolvedPalette()
         do {
             try await ManiFlixAPI.shared.saveUserTheme(
                 token: authToken,
-                presetId: prefs.activeThemePresetId,
-                accent: prefs.customAccentHex,
-                bg: prefs.effectiveBgHexForSync,
-                surface: prefs.effectiveSurfaceHexForSync
+                presetId: pal.presetId,
+                accent: pal.accentHex,
+                accent2: pal.accent2Hex,
+                bg: pal.bgHex,
+                surface: pal.surfaceHex
             )
             showBanner("Đã đồng bộ giao diện lên tài khoản")
             return true

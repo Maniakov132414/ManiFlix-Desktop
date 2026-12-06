@@ -270,7 +270,7 @@ struct DiscoverView: View {
                 HStack(spacing: 6) {
                     Text(movie.quality ?? "FHD")
                         .font(.system(size: 10.5, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(prefs.currentAccentInk)
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(prefs.currentAccentColor.opacity(0.92))
                         .clipShape(Capsule())
@@ -306,14 +306,14 @@ struct DiscoverView: View {
                     } label: {
                         HStack(spacing: 6) {
                             if startingHeroPlaySlug == movie.slug {
-                                ProgressView().scaleEffect(0.75).tint(.white)
+                                ProgressView().scaleEffect(0.75).tint(prefs.currentAccentInk)
                             } else {
                                 Image(systemName: "play.fill")
                             }
                             Text("Xem ngay")
                         }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(prefs.currentAccentInk)
                         .padding(.horizontal, 16).padding(.vertical, 9)
                         .background(prefs.currentAccentColor)
                         .clipShape(Capsule())

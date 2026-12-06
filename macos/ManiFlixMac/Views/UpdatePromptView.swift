@@ -29,7 +29,7 @@ struct UpdatePromptView: View {
                         )
                     Text("M")
                         .font(.system(size: 20, weight: .black))
-                        .foregroundColor(.white)
+                        .foregroundColor(prefs.currentAccentInk)
                 }
                 .frame(width: 44, height: 44)
 
@@ -41,7 +41,7 @@ struct UpdatePromptView: View {
 
                         Text(updateManager.isForceUpdate ? "Bắt buộc" : "Bản mới")
                             .font(.caption2.weight(.bold))
-                            .foregroundColor(updateManager.isForceUpdate ? .red : .white)
+                            .foregroundColor(updateManager.isForceUpdate ? .red : prefs.currentAccentInk)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(
@@ -96,7 +96,7 @@ struct UpdatePromptView: View {
                         Text(formattedSize.map { "Tải ManiFlix-macOS.dmg (\($0))" } ?? "Tải ManiFlix-macOS.dmg")
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(prefs.currentAccentInk)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 11)
                     .background(

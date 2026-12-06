@@ -4,19 +4,19 @@ import AppKit
 
 struct MacPlayerSurface: NSViewRepresentable {
     let player: AVPlayer
-    let aspectMode: PlayerAspectMode
+    let gravity: AVLayerVideoGravity
 
     func makeNSView(context: Context) -> AVPlayerView {
         let v = AVPlayerView()
         v.player = player
         v.controlsStyle = .none
-        v.videoGravity = aspectMode.layerGravity
+        v.videoGravity = gravity
         return v
     }
 
     func updateNSView(_ nsView: AVPlayerView, context: Context) {
         if nsView.player !== player { nsView.player = player }
-        nsView.videoGravity = aspectMode.layerGravity
+        nsView.videoGravity = gravity
     }
 }
 
@@ -28,6 +28,7 @@ struct MacPlayerView: View {
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
     @State private var showEpisodeDrawer = false
+    @State private var showAspectPopover = false
     @State private var drawerServerIndex = 0
     @State private var drawerSearchQuery = ""
     @State private var isScrubbing = false
@@ -41,16 +42,28 @@ struct MacPlayerView: View {
     }
 
     private var showOverlay: Bool {
-        controlsVisible || !engine.isPlaying || showEpisodeDrawer || isScrubbing || engine.isFailed
+        controlsVisible || !engine.isPlaying || showEpisodeDrawer || showAspectPopover || isScrubbing || engine.isFailed
     }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            MacPlayerSurface(player: engine.player, aspectMode: engine.aspectMode)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+            Group {
+                if let ratio = engine.effectiveExplicitRatio, ratio > 0 {
+                    MacPlayerSurface(player: engine.player, gravity: engine.effectiveLayerGravity)
+                        .aspectRatio(ratio, contentMode: .fit)
+                } else {
+                    MacPlayerSurface(player: engine.player, gravity: engine.effectiveLayerGravity)
+                }
+            }
+            .scaleEffect(
+                x: CGFloat(engine.customZoom * engine.customScaleX),
+                y: CGFloat(engine.customZoom * engine.customScaleY)
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     NSApp.keyWindow?.toggleFullScreen(nil)
                     revealControls()
@@ -354,26 +367,20 @@ struct MacPlayerView: View {
                     .adaptiveGlassCapsule(interactive: true)
                 }
 
-                Menu {
-                    ForEach(PlayerAspectMode.allCases) { m in
-                        Button {
-                            engine.aspectMode = m
-                            revealControls()
-                        } label: {
-                            HStack {
-                                Text(m.title)
-                                if engine.aspectMode == m { Image(systemName: "checkmark") }
-                            }
-                        }
-                    }
+                Button {
+                    showAspectPopover.toggle()
+                    revealControls()
                 } label: {
-                    Text(engine.aspectMode.title)
+                    Text(engine.aspectButtonLabel)
                         .font(.caption.weight(.medium))
-                        .foregroundColor(.white)
+                        .foregroundColor((showAspectPopover || engine.isAspectModified) ? prefs.currentAccentInk : .white)
                         .padding(.horizontal, 9).padding(.vertical, 5)
                 }
-                .menuStyle(.borderlessButton)
-                .adaptiveGlassCapsule(interactive: true)
+                .buttonStyle(.plain)
+                .adaptiveGlassCapsule(interactive: true, tint: (showAspectPopover || engine.isAspectModified) ? prefs.currentAccentColor : nil)
+                .popover(isPresented: $showAspectPopover, arrowEdge: .top) {
+                    aspectPopoverView
+                }
 
                 Menu {
                     ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { r in
@@ -606,6 +613,131 @@ struct MacPlayerView: View {
         )
     }
 
+    private var aspectPopoverView: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Tỉ lệ & Khung hình")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    showAspectPopover = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                ForEach(PlayerAspectMode.allCases) { mode in
+                    let selected = engine.aspectMode == mode
+                    Button {
+                        engine.aspectMode = mode
+                        if mode != .freeCustom {
+                            engine.customAspectRatio = 0
+                        }
+                        revealControls()
+                    } label: {
+                        Text(mode.title)
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(selected ? prefs.currentAccentInk : .primary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(selected ? prefs.currentAccentColor : Color.primary.opacity(0.08))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Divider()
+
+            aspectSliderRow(title: "Phóng to", value: $engine.customZoom)
+            aspectSliderRow(title: "Kéo ngang X", value: $engine.customScaleX)
+            aspectSliderRow(title: "Kéo dọc Y", value: $engine.customScaleY)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Tỉ lệ khung")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Text(engine.customAspectRatio > 0 ? String(format: "%.2f : 1", engine.customAspectRatio) : "Mặc định")
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                }
+                Slider(
+                    value: Binding(
+                        get: {
+                            if engine.customAspectRatio > 0 { return engine.customAspectRatio }
+                            return Double(engine.effectiveExplicitRatio ?? (16.0 / 9.0))
+                        },
+                        set: { newVal in
+                            engine.aspectMode = .freeCustom
+                            engine.customAspectRatio = newVal
+                            revealControls()
+                        }
+                    ),
+                    in: 1.20...2.60,
+                    step: 0.01
+                )
+                .tint(prefs.currentAccentColor)
+            }
+
+            Button {
+                engine.resetCustomAspect()
+                revealControls()
+            } label: {
+                Text("Đặt lại 100%")
+                    .font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(14)
+        .frame(width: 310)
+    }
+
+    private func aspectSliderRow(title: String, value: Binding<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Text("\(Int(round(value.wrappedValue * 100)))%")
+                    .font(.caption.monospacedDigit().weight(.semibold))
+            }
+            HStack(spacing: 6) {
+                Button("-5%") {
+                    value.wrappedValue = max(0.5, min(2.0, round((value.wrappedValue - 0.05) * 100) / 100))
+                    revealControls()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+
+                Slider(
+                    value: Binding(
+                        get: { value.wrappedValue },
+                        set: { value.wrappedValue = $0; revealControls() }
+                    ),
+                    in: 0.5...2.0,
+                    step: 0.01
+                )
+                .tint(prefs.currentAccentColor)
+
+                Button("+5%") {
+                    value.wrappedValue = max(0.5, min(2.0, round((value.wrappedValue + 0.05) * 100) / 100))
+                    revealControls()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+            }
+        }
+    }
+
     private func revealControls() {
         controlsVisible = true
         scheduleAutoHide()
@@ -613,11 +745,11 @@ struct MacPlayerView: View {
 
     private func scheduleAutoHide() {
         hideTask?.cancel()
-        guard engine.isPlaying && !showEpisodeDrawer && !isScrubbing else { return }
+        guard engine.isPlaying && !showEpisodeDrawer && !showAspectPopover && !isScrubbing else { return }
         hideTask = Task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled else { return }
-            if engine.isPlaying && !showEpisodeDrawer && !isScrubbing {
+            if engine.isPlaying && !showEpisodeDrawer && !showAspectPopover && !isScrubbing {
                 controlsVisible = false
             }
         }

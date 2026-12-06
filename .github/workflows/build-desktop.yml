@@ -204,7 +204,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 3.0.3
+          Version: 3.0.5
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +271,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v3.0.3
+    name: Publish GitHub Release v3.0.5
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -289,15 +289,15 @@ jobs:
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Publish Release v3.0.3
+      - name: Publish Release v3.0.5
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.3
-          name: ManiFlix Desktop v3.0.3
+          tag_name: v3.0.5
+          name: ManiFlix Desktop v3.0.5
           body: |
-            ## ManiFlix Desktop v3.0.3 (Build 303 — Windows, macOS, Linux & Steam Deck)
-            - Windows, Linux và Steam Deck chỉ tải thư viện HLS khi mở video, giảm vẽ giao diện nền khi phát và tránh tải lặp khi kéo qua vùng chưa đệm.
-            - macOS hiện danh mục đã lưu trong lúc làm mới dữ liệu.
+            ## ManiFlix Desktop v3.0.5 (Build 305 — Windows, macOS, Linux & Steam Deck)
+            - Đồng bộ 6 bộ chủ đề Editorial Noir (Tối / Sáng) và màu tương phản tự động trên Windows, Linux, Steam Deck và macOS.
+            - Trình phát hỗ trợ cửa sổ tuỳ chỉnh tỉ lệ khung hình (`Gốc`, `Tràn viền`, `Kéo đầy`, `16:9`, `18:9`, `21:9`, `4:3`, `Tự do`), phóng to (`Zoom`), kéo ngang/dọc (`X/Y`) và tỉ lệ tự do.
             - **Bản cài đặt**: `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
           files: |
             release-assets/ManiFlix.exe

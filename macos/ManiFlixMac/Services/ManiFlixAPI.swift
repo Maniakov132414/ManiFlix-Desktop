@@ -159,7 +159,7 @@ final class ManiFlixAPI {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("ManiFlix-macOS/3.0.3", forHTTPHeaderField: "User-Agent")
+        req.setValue("ManiFlix-macOS/3.0.5", forHTTPHeaderField: "User-Agent")
 
         if let token = token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -292,9 +292,23 @@ final class ManiFlixAPI {
         return try await request(path: "/api/user/favorites/toggle", method: "POST", body: body, token: token)
     }
 
-    func saveUserTheme(token: String, presetId: String, accent: String, bg: String, surface: String) async throws {
+    func saveUserTheme(token: String, presetId: String, accent: String, accent2: String, bg: String, surface: String) async throws {
         struct ThemeSaveAck: Codable { let success: Bool? }
-        let body: [String: Any] = ["presetId": presetId, "accent": accent, "bg": bg, "surface": surface]
+        let themeConfig: [String: Any] = [
+            "presetId": presetId,
+            "accent": accent,
+            "accent2": accent2,
+            "bg": bg,
+            "surface": surface
+        ]
+        let body: [String: Any] = [
+            "themeConfig": themeConfig,
+            "presetId": presetId,
+            "accent": accent,
+            "accent2": accent2,
+            "bg": bg,
+            "surface": surface
+        ]
         _ = try await request(path: "/api/user/theme", method: "POST", body: body, token: token) as ThemeSaveAck
     }
 

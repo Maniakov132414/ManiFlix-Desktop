@@ -94,34 +94,19 @@ enum GlassUIStyle: String, CaseIterable, Identifiable {
 @MainActor
 enum ManiFlixTheme {
     static var accentColor: Color { AppPreferences.shared.currentAccentColor }
+    static var accent2Color: Color { AppPreferences.shared.currentAccent2Color }
+    static var accentInk: Color { AppPreferences.shared.currentAccentInk }
 
     static func isLight(_ scheme: ColorScheme) -> Bool {
-        switch AppPreferences.shared.themeMode {
-        case .light: return true
-        case .dark, .oled: return false
-        case .system: return scheme == .light
-        case .custom: return Color(hex: AppPreferences.shared.customBgHex).luminance > 0.55
-        }
+        AppPreferences.shared.resolvedPalette(for: scheme).isLight
     }
 
     static func background(scheme: ColorScheme) -> Color {
-        switch AppPreferences.shared.themeMode {
-        case .oled: return .black
-        case .dark: return Color(red: 0.071, green: 0.071, blue: 0.078)
-        case .light: return Color(red: 0.957, green: 0.957, blue: 0.969)
-        case .system: return scheme == .light ? Color(red: 0.957, green: 0.957, blue: 0.969) : Color(red: 0.071, green: 0.071, blue: 0.078)
-        case .custom: return Color(hex: AppPreferences.shared.customBgHex)
-        }
+        Color(hex: AppPreferences.shared.resolvedPalette(for: scheme).bgHex)
     }
 
     static func surface(scheme: ColorScheme) -> Color {
-        switch AppPreferences.shared.themeMode {
-        case .oled: return Color(red: 0.10, green: 0.10, blue: 0.11)
-        case .dark: return Color(red: 0.125, green: 0.125, blue: 0.141)
-        case .light: return .white
-        case .system: return scheme == .light ? .white : Color(red: 0.125, green: 0.125, blue: 0.141)
-        case .custom: return Color(hex: AppPreferences.shared.customSurfaceHex)
-        }
+        Color(hex: AppPreferences.shared.resolvedPalette(for: scheme).surfaceHex)
     }
 
     static func primaryText(_ scheme: ColorScheme) -> Color {
@@ -456,7 +441,7 @@ struct CachedPosterImage: View {
             var request = URLRequest(url: url)
             request.cachePolicy = .returnCacheDataElseLoad
             request.timeoutInterval = 15
-            request.setValue("ManiFlix-macOS/3.0.3", forHTTPHeaderField: "User-Agent")
+            request.setValue("ManiFlix-macOS/3.0.5", forHTTPHeaderField: "User-Agent")
             let (data, response) = try await ImageCacheStore.shared.session.data(for: request)
             guard !Task.isCancelled else { return }
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {

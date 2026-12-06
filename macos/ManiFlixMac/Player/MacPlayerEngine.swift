@@ -5,33 +5,37 @@ import CoreAudio
 import Combine
 
 enum PlayerAspectMode: String, CaseIterable, Identifiable {
-    case fitSafe, ratio16x9, ratio4x3, ratio21x9, edgeFill
+    case fitSafe, edgeFill, stretchFull, ratio16x9, ratio18x9, ratio21x9, ratio4x3, freeCustom
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .fitSafe: return "Gốc"
-        case .ratio16x9: return "16:9"
-        case .ratio4x3: return "4:3"
-        case .ratio21x9: return "21:9"
         case .edgeFill: return "Tràn viền"
+        case .stretchFull: return "Kéo đầy"
+        case .ratio16x9: return "16:9"
+        case .ratio18x9: return "18:9"
+        case .ratio21x9: return "21:9"
+        case .ratio4x3: return "4:3"
+        case .freeCustom: return "Tự do"
         }
     }
 
     var layerGravity: AVLayerVideoGravity {
         switch self {
         case .fitSafe: return .resizeAspect
-        case .ratio16x9, .ratio4x3, .ratio21x9: return .resize
         case .edgeFill: return .resizeAspectFill
+        case .stretchFull, .ratio16x9, .ratio18x9, .ratio21x9, .ratio4x3, .freeCustom: return .resize
         }
     }
 
     var explicitRatio: CGFloat? {
         switch self {
         case .ratio16x9: return 16.0 / 9.0
-        case .ratio4x3: return 4.0 / 3.0
+        case .ratio18x9: return 18.0 / 9.0
         case .ratio21x9: return 21.0 / 9.0
-        case .fitSafe, .edgeFill: return nil
+        case .ratio4x3: return 4.0 / 3.0
+        case .fitSafe, .edgeFill, .stretchFull, .freeCustom: return nil
         }
     }
 }
@@ -64,7 +68,21 @@ final class MacPlayerEngine: ObservableObject {
     @Published var activeOutroPrompt: AdMarker?
     @Published var undoSkipTime: Double?
     @Published var statusToast: String?
-    @Published var aspectMode: PlayerAspectMode = .fitSafe
+    @Published var aspectMode: PlayerAspectMode {
+        didSet { UserDefaults.standard.set(aspectMode.rawValue, forKey: "player.aspectMode") }
+    }
+    @Published var customZoom: Double {
+        didSet { UserDefaults.standard.set(customZoom, forKey: "player.customZoom") }
+    }
+    @Published var customScaleX: Double {
+        didSet { UserDefaults.standard.set(customScaleX, forKey: "player.customScaleX") }
+    }
+    @Published var customScaleY: Double {
+        didSet { UserDefaults.standard.set(customScaleY, forKey: "player.customScaleY") }
+    }
+    @Published var customAspectRatio: Double {
+        didSet { UserDefaults.standard.set(customAspectRatio, forKey: "player.customAspectRatio") }
+    }
     @Published var outputDeviceName: String = "Loa MacBook / Hệ thống"
     @Published var availableSubtitles: [SubtitleTrackOption] = []
     @Published var selectedSubtitleId: String = "off"
@@ -113,7 +131,57 @@ final class MacPlayerEngine: ObservableObject {
     private var lastSavedSec: Double = -999
     private var pendingResumeSec: Double
 
+    var effectiveLayerGravity: AVLayerVideoGravity {
+        if aspectMode == .freeCustom {
+            return customAspectRatio > 0 ? .resize : .resizeAspect
+        }
+        return aspectMode.layerGravity
+    }
+
+    var effectiveExplicitRatio: CGFloat? {
+        if aspectMode == .freeCustom {
+            return customAspectRatio > 0 ? CGFloat(customAspectRatio) : nil
+        }
+        return aspectMode.explicitRatio
+    }
+
+    var isAspectModified: Bool {
+        aspectMode != .fitSafe
+            || abs(customZoom - 1.0) > 0.005
+            || abs(customScaleX - 1.0) > 0.005
+            || abs(customScaleY - 1.0) > 0.005
+            || customAspectRatio > 0
+    }
+
+    var aspectButtonLabel: String {
+        let base: String = {
+            if aspectMode == .freeCustom && customAspectRatio > 0 {
+                return String(format: "%.2f:1", customAspectRatio)
+            }
+            return aspectMode.title
+        }()
+        let zoomPct = Int(round(customZoom * 100))
+        return zoomPct != 100 ? "\(base) (\(zoomPct)%)" : base
+    }
+
+    func resetCustomAspect() {
+        aspectMode = .fitSafe
+        customZoom = 1.0
+        customScaleX = 1.0
+        customScaleY = 1.0
+        customAspectRatio = 0.0
+    }
+
     init(movie: MovieDetail, servers: [EpisodeServer], serverIndex: Int, episodeIndex: Int, resumeTime: Double) {
+        let ud = UserDefaults.standard
+        let clampScale: (Double) -> Double = { min(max($0, 0.5), 2.0) }
+        self.aspectMode = PlayerAspectMode(rawValue: ud.string(forKey: "player.aspectMode") ?? "") ?? .fitSafe
+        self.customZoom = clampScale(ud.object(forKey: "player.customZoom") as? Double ?? 1.0)
+        self.customScaleX = clampScale(ud.object(forKey: "player.customScaleX") as? Double ?? 1.0)
+        self.customScaleY = clampScale(ud.object(forKey: "player.customScaleY") as? Double ?? 1.0)
+        let savedRatio = ud.object(forKey: "player.customAspectRatio") as? Double ?? 0.0
+        self.customAspectRatio = savedRatio > 0 ? min(max(savedRatio, 0.5), 4.0) : 0.0
+
         self.movie = movie
         self.servers = servers
         self.serverIndex = serverIndex
@@ -208,7 +276,7 @@ final class MacPlayerEngine: ObservableObject {
         }
 
         let asset = AVURLAsset(url: url, options: [
-            "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "ManiFlix-macOS/3.0.3"]
+            "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "ManiFlix-macOS/3.0.5"]
         ])
         let item = AVPlayerItem(asset: asset)
         applySpatialAndBuffer(to: item)

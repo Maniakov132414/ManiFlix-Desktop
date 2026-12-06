@@ -1,6 +1,6 @@
 [package]
 name = "maniflix-desktop"
-version = "3.0.3"
+version = "3.0.5"
 edition = "2021"
 description = "ManiFlix Desktop App"
 

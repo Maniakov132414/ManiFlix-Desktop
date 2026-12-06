@@ -176,7 +176,7 @@ struct MacRootShell: View {
             Button { selectedTab = .search } label: {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(selectedTab == .search ? .white : ManiFlixTheme.primaryText(colorScheme))
+                    .foregroundColor(selectedTab == .search ? prefs.currentAccentInk : ManiFlixTheme.primaryText(colorScheme))
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)

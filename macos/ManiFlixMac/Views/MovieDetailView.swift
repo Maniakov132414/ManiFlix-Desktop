@@ -114,7 +114,7 @@ struct MovieDetailView: View {
                     Text(playLabel).lineLimit(1)
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundColor(.white)
+                .foregroundColor(prefs.currentAccentInk)
                 .frame(maxWidth: .infinity).frame(height: 44)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(prefs.currentAccentColor))
             }

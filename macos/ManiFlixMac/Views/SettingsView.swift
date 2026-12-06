@@ -80,7 +80,8 @@ struct SettingsView: View {
                     HStack {
                         Label("Giao diện & Chủ đề", systemImage: "paintpalette")
                         Spacer()
-                        Text(prefs.themeMode.title).font(.caption).foregroundColor(.secondary)
+                        let pal = prefs.resolvedPalette(for: colorScheme)
+                        Text("\(pal.presetName) • \(pal.isLight ? "Sáng" : "Tối")").font(.caption).foregroundColor(.secondary)
                     }
                 }
                 NavigationLink(destination: DeviceMonitorView()) {
