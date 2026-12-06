@@ -162,6 +162,22 @@ final class AppPreferences: ObservableObject {
     private var isSyncingTheme = false
     let baseURL = "https://phim.maniakov.bond"
 
+    static let subtitleColorPresets: [String] = [
+        "#ffffff", "#f8fafc", "#fef08a", "#ffe066", "#fbbf24", "#fb923c",
+        "#f87171", "#fda4af", "#f472b6", "#e879f9", "#c084fc", "#a78bfa",
+        "#7dd3fc", "#60a5fa", "#34d399", "#a3e635", "#cbd5e1", "#94a3b8"
+    ]
+
+    static func normalizedHexColor(_ raw: String?, fallback: String = "#ffffff") -> String {
+        guard let raw = raw else { return fallback }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
+        guard body.count == 6, body.allSatisfy({ $0.isHexDigit }) else {
+            return fallback
+        }
+        return "#\(body.lowercased())"
+    }
+
     @Published var glassStyle: GlassUIStyle {
         didSet { defaults.set(glassStyle.rawValue, forKey: "pref.glassStyle") }
     }
@@ -251,6 +267,19 @@ final class AppPreferences: ObservableObject {
     @Published var hasCompletedLanguageSetup: Bool {
         didSet { defaults.set(hasCompletedLanguageSetup, forKey: "pref.hasCompletedLanguageSetup") }
     }
+    @Published var subtitleColorHex: String {
+        didSet {
+            let norm = Self.normalizedHexColor(subtitleColorHex, fallback: "#ffffff")
+            if subtitleColorHex != norm {
+                subtitleColorHex = norm
+                return
+            }
+            defaults.set(norm, forKey: "pref.subtitleColorHex")
+        }
+    }
+    @Published var subtitleFontName: String {
+        didSet { defaults.set(subtitleFontName, forKey: "pref.subtitleFontName") }
+    }
 
     func tr(_ vi: String, _ en: String) -> String {
         uiLanguage == "en" ? en : vi
@@ -315,6 +344,8 @@ final class AppPreferences: ObservableObject {
         let savedSub = ud.string(forKey: "pref.defaultSubtitleLang") ?? "vi"
         self.defaultSubtitleLang = (savedSub == "en" || savedSub == "off") ? savedSub : "vi"
         self.hasCompletedLanguageSetup = ud.bool(forKey: "pref.hasCompletedLanguageSetup")
+        self.subtitleColorHex = Self.normalizedHexColor(ud.string(forKey: "pref.subtitleColorHex"), fallback: "#ffffff")
+        self.subtitleFontName = ud.string(forKey: "pref.subtitleFontName") ?? ""
     }
 
     var normalizedBaseURL: String { baseURL }
@@ -446,5 +477,7 @@ final class AppPreferences: ObservableObject {
         introSkipBehavior = .button
         autoNextEpisode = true
         forwardBufferSeconds = 45
+        subtitleColorHex = "#ffffff"
+        subtitleFontName = ""
     }
 }

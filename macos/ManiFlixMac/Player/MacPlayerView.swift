@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import AppKit
+import UniformTypeIdentifiers
 
 struct MacPlayerSurface: NSViewRepresentable {
     let player: AVPlayer
@@ -24,11 +25,17 @@ struct MacPlayerView: View {
     @ObservedObject var engine: MacPlayerEngine
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var prefs = AppPreferences.shared
+    @ObservedObject private var fontManager = CustomFontManager.shared
 
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
     @State private var showEpisodeDrawer = false
     @State private var showAspectPopover = false
+    @State private var showSubtitleStylePopover = false
+    @State private var showFontURLInput = false
+    @State private var fontURLInput = ""
+    @State private var showFontFileImporter = false
+    @State private var fontActionMessage: String?
     @State private var drawerServerIndex = 0
     @State private var drawerSearchQuery = ""
     @State private var isScrubbing = false
@@ -42,7 +49,7 @@ struct MacPlayerView: View {
     }
 
     private var showOverlay: Bool {
-        controlsVisible || !engine.isPlaying || showEpisodeDrawer || showAspectPopover || isScrubbing || engine.isFailed
+        controlsVisible || !engine.isPlaying || showEpisodeDrawer || showAspectPopover || showSubtitleStylePopover || isScrubbing || engine.isFailed
     }
 
     var body: some View {
@@ -158,6 +165,27 @@ struct MacPlayerView: View {
             }
         }
         .frame(minWidth: 740, minHeight: 460)
+        .fileImporter(
+            isPresented: $showFontFileImporter,
+            allowedContentTypes: [UTType.font, UTType.item],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let fileURL = urls.first else { return }
+                Task {
+                    do {
+                        let imported = try await fontManager.importFromLocalFile(fileURL)
+                        fontActionMessage = "Đã nạp font: \(imported.displayName)"
+                        engine.applySubtitleStyle()
+                    } catch {
+                        fontActionMessage = error.localizedDescription
+                    }
+                }
+            case .failure(let err):
+                fontActionMessage = err.localizedDescription
+            }
+        }
         .onContinuousHover { phase in
             switch phase {
             case .active:
@@ -368,7 +396,31 @@ struct MacPlayerView: View {
                 }
 
                 Button {
+                    showSubtitleStylePopover.toggle()
+                    if showSubtitleStylePopover {
+                        showAspectPopover = false
+                    }
+                    revealControls()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "textformat")
+                        Text("Aa")
+                    }
+                    .font(.caption.weight(.medium))
+                    .foregroundColor(showSubtitleStylePopover ? prefs.currentAccentInk : .white)
+                    .padding(.horizontal, 9).padding(.vertical, 5)
+                }
+                .buttonStyle(.plain)
+                .adaptiveGlassCapsule(interactive: true, tint: showSubtitleStylePopover ? prefs.currentAccentColor : nil)
+                .popover(isPresented: $showSubtitleStylePopover, arrowEdge: .top) {
+                    subtitleStylePopoverView
+                }
+
+                Button {
                     showAspectPopover.toggle()
+                    if showAspectPopover {
+                        showSubtitleStylePopover = false
+                    }
                     revealControls()
                 } label: {
                     Text(engine.aspectButtonLabel)
@@ -700,6 +752,198 @@ struct MacPlayerView: View {
         .frame(width: 310)
     }
 
+    private var subtitleStylePopoverView: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Kiểu chữ phụ đề")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    showSubtitleStylePopover = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.black.opacity(0.88))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                    )
+                Text("Phụ đề xem thử • Subtitle Preview 123")
+                    .font(fontManager.resolvedPreviewFont(for: prefs.subtitleFontName, size: 16))
+                    .foregroundColor(Color(hex: prefs.subtitleColorHex))
+                    .shadow(color: .black.opacity(0.95), radius: 2, x: 0, y: 1)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Màu chữ phụ đề")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Text(prefs.subtitleColorHex.uppercased())
+                        .font(.caption2.monospacedDigit())
+                        .foregroundColor(.secondary)
+                }
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
+                    ForEach(AppPreferences.subtitleColorPresets, id: \.self) { hex in
+                        let selected = prefs.subtitleColorHex.caseInsensitiveCompare(hex) == .orderedSame
+                        Button {
+                            prefs.subtitleColorHex = hex
+                            engine.applySubtitleStyle()
+                            revealControls()
+                        } label: {
+                            Circle()
+                                .fill(Color(hex: hex))
+                                .frame(width: 22, height: 22)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(selected ? prefs.currentAccentColor : Color.white.opacity(0.28), lineWidth: selected ? 2.5 : 1)
+                                )
+                                .scaleEffect(selected ? 1.1 : 1.0)
+                        }
+                        .buttonStyle(.plain)
+                        .help(hex.uppercased())
+                    }
+                }
+
+                ColorPicker(
+                    "Chọn màu tự do",
+                    selection: Binding(
+                        get: { Color(hex: prefs.subtitleColorHex) },
+                        set: { newColor in
+                            prefs.subtitleColorHex = newColor.toHexString()
+                            engine.applySubtitleStyle()
+                            revealControls()
+                        }
+                    ),
+                    supportsOpacity: false
+                )
+                .font(.caption)
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Font chữ phụ đề")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.secondary)
+
+                HStack(spacing: 6) {
+                    Picker("Font", selection: $prefs.subtitleFontName) {
+                        ForEach(CustomFontManager.builtInPresets, id: \.id) { preset in
+                            Text(preset.title).tag(preset.id)
+                        }
+                        if !fontManager.customFonts.isEmpty {
+                            Divider()
+                            ForEach(fontManager.customFonts) { cf in
+                                Text("\(cf.displayName) (\(cf.sourceKind == "file" ? "File" : "URL"))").tag(cf.id)
+                            }
+                        }
+                    }
+                    .labelsHidden()
+                    .onChange(of: prefs.subtitleFontName) { _, _ in
+                        engine.applySubtitleStyle()
+                        revealControls()
+                    }
+
+                    Menu {
+                        Button {
+                            showFontURLInput.toggle()
+                            fontActionMessage = nil
+                            revealControls()
+                        } label: {
+                            Label("Dán link URL", systemImage: "link")
+                        }
+                        Button {
+                            fontActionMessage = nil
+                            showFontFileImporter = true
+                        } label: {
+                            Label("Tải file font", systemImage: "doc.badge.plus")
+                        }
+                    } label: {
+                        Image(systemName: "link")
+                            .font(.caption.weight(.semibold))
+                            .frame(width: 28, height: 26)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Thêm font từ URL hoặc tệp")
+
+                    if fontManager.isCustomFontSelected(prefs.subtitleFontName) {
+                        Button {
+                            fontManager.removeCustomFont(id: prefs.subtitleFontName)
+                            engine.applySubtitleStyle()
+                            fontActionMessage = "Đã xoá font tuỳ chỉnh"
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.caption)
+                                .foregroundColor(.red)
+                                .frame(width: 26, height: 26)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .help("Xoá font tuỳ chỉnh")
+                    }
+                }
+
+                if showFontURLInput {
+                    HStack(spacing: 6) {
+                        TextField("https://fonts.googleapis.com/... hoặc .ttf/.woff", text: $fontURLInput)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.caption)
+                        Button {
+                            let target = fontURLInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !target.isEmpty else {
+                                fontActionMessage = "Vui lòng nhập URL font"
+                                return
+                            }
+                            Task {
+                                do {
+                                    let imported = try await fontManager.importFromURL(target)
+                                    fontURLInput = ""
+                                    showFontURLInput = false
+                                    fontActionMessage = "Đã nạp font: \(imported.displayName)"
+                                    engine.applySubtitleStyle()
+                                } catch {
+                                    fontActionMessage = error.localizedDescription
+                                }
+                            }
+                        } label: {
+                            if fontManager.isImporting {
+                                ProgressView().scaleEffect(0.6)
+                            } else {
+                                Text("Tải")
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(fontManager.isImporting)
+                    }
+                }
+
+                if let msg = fontActionMessage, !msg.isEmpty {
+                    Text(msg)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 320)
+    }
+
     private func aspectSliderRow(title: String, value: Binding<Double>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -745,11 +989,11 @@ struct MacPlayerView: View {
 
     private func scheduleAutoHide() {
         hideTask?.cancel()
-        guard engine.isPlaying && !showEpisodeDrawer && !showAspectPopover && !isScrubbing else { return }
+        guard engine.isPlaying && !showEpisodeDrawer && !showAspectPopover && !showSubtitleStylePopover && !isScrubbing else { return }
         hideTask = Task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled else { return }
-            if engine.isPlaying && !showEpisodeDrawer && !showAspectPopover && !isScrubbing {
+            if engine.isPlaying && !showEpisodeDrawer && !showAspectPopover && !showSubtitleStylePopover && !isScrubbing {
                 controlsVisible = false
             }
         }

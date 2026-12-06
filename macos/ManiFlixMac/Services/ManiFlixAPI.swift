@@ -124,10 +124,32 @@ final class ManiFlixAPI {
     }
 
     func cleanM3U8URL(from rawM3U8: String, extraParams: [String: String] = [:]) -> URL? {
-        guard var comps = URLComponents(string: "\(baseURL)/api/clean-m3u8") else { return nil }
+        let trimmed = rawM3U8.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
         let defSub = UserDefaults.standard.string(forKey: "pref.defaultSubtitleLang") ?? "vi"
+
+        let isInternalManaged = trimmed.contains("/api/hls-master/")
+            || trimmed.contains("/api/ani-master/")
+            || trimmed.contains("/api/hls-src/")
+            || trimmed.contains("/api/clean-m3u8")
+
+        if isInternalManaged {
+            let fullString = trimmed.hasPrefix("/") ? "\(baseURL)\(trimmed)" : trimmed
+            guard var comps = URLComponents(string: fullString) else { return URL(string: fullString) }
+            var items = comps.queryItems ?? []
+            items.removeAll { $0.name == "sub" }
+            items.append(URLQueryItem(name: "sub", value: defSub))
+            for (k, v) in extraParams {
+                items.removeAll { $0.name == k }
+                items.append(URLQueryItem(name: k, value: v))
+            }
+            comps.queryItems = items
+            return comps.url
+        }
+
+        guard var comps = URLComponents(string: "\(baseURL)/api/clean-m3u8") else { return nil }
         var items = [
-            URLQueryItem(name: "url", value: rawM3U8),
+            URLQueryItem(name: "url", value: trimmed),
             URLQueryItem(name: "sub", value: defSub)
         ]
         for (k, v) in extraParams {
@@ -159,7 +181,7 @@ final class ManiFlixAPI {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("ManiFlix-macOS/3.2.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("ManiFlixMac/3.2.1", forHTTPHeaderField: "User-Agent")
 
         if let token = token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -452,7 +474,7 @@ final class ManiFlixAPI {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-            req.setValue("ManiFlix-macOS/1.1", forHTTPHeaderField: "User-Agent")
+            req.setValue("ManiFlixMac/3.2.1", forHTTPHeaderField: "User-Agent")
             let t0 = CFAbsoluteTimeGetCurrent()
             let (_, response) = try await session.data(for: req)
             let ms = max(1.0, (CFAbsoluteTimeGetCurrent() - t0) * 1000.0)
@@ -512,7 +534,7 @@ final class ManiFlixAPI {
                     var req = URLRequest(url: url)
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-                    req.setValue("ManiFlix-macOS/1.1", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlixMac/3.2.1", forHTTPHeaderField: "User-Agent")
                     let (asyncBytes, response) = try await session.bytes(for: req)
                     guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                         throw APIError.badStatus((response as? HTTPURLResponse)?.statusCode ?? 0, "Download probe error")
@@ -576,7 +598,7 @@ final class ManiFlixAPI {
                     req.httpMethod = "POST"
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                    req.setValue("ManiFlix-macOS/1.1", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlixMac/3.2.1", forHTTPHeaderField: "User-Agent")
                     let start = CFAbsoluteTimeGetCurrent()
                     let (_, response) = try await session.upload(for: req, from: payload)
                     let end = CFAbsoluteTimeGetCurrent()

@@ -204,7 +204,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 3.2.0
+          Version: 3.2.1
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +271,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v3.2.0
+    name: Publish GitHub Release v3.2.1
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -289,17 +289,16 @@ jobs:
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Publish Release v3.2.0
+      - name: Publish Release v3.2.1
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.2.0
-          name: ManiFlix Desktop v3.2.0
+          tag_name: v3.2.1
+          name: ManiFlix Desktop v3.2.1
           body: |
-            ## ManiFlix Desktop v3.2.0 (Build 320 — Windows, macOS, Linux & Steam Deck)
-            - Thêm nút điều hướng `<` / `>` dạng tròn trên Hero Banner giúp chuyển nhanh phim nổi bật.
-            - Hỗ trợ Thích (Like) và Bình luận cộng đồng ngay trong trang chi tiết phim.
-            - Hiển thị thông báo hệ thống nổi bật ở góc trên bên phải giúp cập nhật tin tức mới nhất.
-            - Tinh chỉnh bo góc giao diện cân đối đồng bộ trên Windows, macOS, Linux & Steam Deck.
+            ## ManiFlix Desktop v3.2.1 (Build 321 — Windows, macOS, Linux & Steam Deck)
+            - Tối ưu phát trực tiếp các luồng HLS, loại bỏ trung gian proxy trùng lặp và rút ngắn thời gian đệm khởi phát trên macOS.
+            - Mở rộng bảng 18 màu chữ phụ đề kèm bộ chọn màu tự do (Color Picker) đồng bộ trên Windows, macOS và Linux.
+            - Hỗ trợ tuỳ biến font chữ phụ đề với bộ font tích hợp, nhập font từ liên kết URL hoặc tải trực tiếp tệp font từ thiết bị.
             - **Bản cài đặt**: `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
           files: |
             release-assets/ManiFlix.exe

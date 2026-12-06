@@ -28,6 +28,10 @@ struct ManiFlixMacApp: App {
     @StateObject private var prefs = AppPreferences.shared
     @StateObject private var updateManager = UpdateManager.shared
 
+    init() {
+        CustomFontManager.shared.registerSavedFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             MacRootShell()

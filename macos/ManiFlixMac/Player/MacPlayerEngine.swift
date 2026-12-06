@@ -2,7 +2,10 @@ import Foundation
 import AVFoundation
 import AVKit
 import CoreAudio
+import CoreMedia
 import Combine
+import SwiftUI
+import AppKit
 
 enum PlayerAspectMode: String, CaseIterable, Identifiable {
     case fitSafe, edgeFill, stretchFull, ratio16x9, ratio18x9, ratio21x9, ratio4x3, freeCustom
@@ -130,6 +133,7 @@ final class MacPlayerEngine: ObservableObject {
     private var triedServerIndices: Set<Int> = []
     private var lastSavedSec: Double = -999
     private var pendingResumeSec: Double
+    private var cancellables = Set<AnyCancellable>()
 
     var effectiveLayerGravity: AVLayerVideoGravity {
         if aspectMode == .freeCustom {
@@ -189,6 +193,18 @@ final class MacPlayerEngine: ObservableObject {
         self.pendingResumeSec = resumeTime
         self.volume = min(max(AppPreferences.shared.comfortGain, 0.25), 1.0)
         self.outputDeviceName = Self.queryDefaultAudioOutputName()
+
+        AppPreferences.shared.$subtitleColorHex
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.applySubtitleStyle() }
+            .store(in: &cancellables)
+        AppPreferences.shared.$subtitleFontName
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.applySubtitleStyle() }
+            .store(in: &cancellables)
+
         loadCurrentEpisode()
     }
 
@@ -266,20 +282,27 @@ final class MacPlayerEngine: ObservableObject {
         guard !raw.isEmpty else {
             isFailed = true; isBuffering = false; errorMessage = "Tập này chưa có luồng HLS."; return
         }
-        let isVsmov = raw.contains("#vsmov.m3u8")
+        let isManaged = raw.contains("/api/hls-master/")
+            || raw.contains("/api/ani-master/")
+            || raw.contains("/api/hls-src/")
+            || raw.contains("/api/clean-m3u8")
+        let needsProxy = raw.contains("#")
         let resolved: URL? = useClean
             ? ManiFlixAPI.shared.cleanM3U8URL(from: raw)
-            : (isVsmov ? ManiFlixAPI.shared.cleanM3U8URL(from: raw, extraParams: ["ap": "1"]) : URL(string: raw))
-        currentSourceLabel = useClean ? "Chuẩn" : (isVsmov ? "Dự phòng (Proxy)" : "Dự phòng")
+            : ((isManaged || needsProxy)
+                ? ManiFlixAPI.shared.cleanM3U8URL(from: raw, extraParams: ["ap": "1"])
+                : URL(string: raw))
+        currentSourceLabel = useClean ? "Chuẩn" : ((isManaged || needsProxy) ? "Dự phòng (Proxy)" : "Dự phòng")
         guard let url = resolved else {
             isFailed = true; isBuffering = false; errorMessage = "URL không hợp lệ."; return
         }
 
         let asset = AVURLAsset(url: url, options: [
-            "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "ManiFlix-macOS/3.2.0"]
+            "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "ManiFlixMac/3.2.1"]
         ])
         let item = AVPlayerItem(asset: asset)
         applySpatialAndBuffer(to: item)
+        applySubtitleStyle(to: item)
         player.replaceCurrentItem(with: item)
         attachObservers(to: item)
         player.play()
@@ -304,9 +327,30 @@ final class MacPlayerEngine: ObservableObject {
         case .automatic: item.allowedAudioSpatializationFormats = [.monoAndStereo, .multichannel]
         }
         item.audioTimePitchAlgorithm = prefs.pitchAlgorithm == .spectral ? .spectral : .timeDomain
-        item.preferredForwardBufferDuration = prefs.forwardBufferSeconds
+        item.preferredForwardBufferDuration = 8
         player.volume = Float(min(max(volume, 0.0), 1.0))
         player.isMuted = isMuted
+    }
+
+    func applySubtitleStyle(to item: AVPlayerItem? = nil) {
+        guard let targetItem = item ?? player.currentItem else { return }
+        let prefs = AppPreferences.shared
+        var attrs: [String: Any] = [:]
+
+        let nsColor = NSColor(Color(hex: prefs.subtitleColorHex)).usingColorSpace(.sRGB) ?? NSColor.white
+        var r: CGFloat = 1, g: CGFloat = 1, b: CGFloat = 1, a: CGFloat = 1
+        nsColor.getRed(&r, green: &g, blue: &b, alpha: &a)
+        attrs[kCMTextMarkupAttribute_ForegroundColorARGB as String] = [a, r, g, b]
+
+        if let familyName = CustomFontManager.shared.resolvedCMFontFamilyName(for: prefs.subtitleFontName) {
+            attrs[kCMTextMarkupAttribute_FontFamilyName as String] = familyName
+        }
+
+        if let rule = AVTextStyleRule(textMarkupAttributes: attrs) {
+            targetItem.textStyleRules = [rule]
+        } else {
+            targetItem.textStyleRules = nil
+        }
     }
 
     private func nextUntriedServerIndex() -> Int? {

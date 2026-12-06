@@ -1,6 +1,28 @@
 (() => {
-  const APP_VERSION = '3.2.0';
-  const APP_BUILD = 320;
+  const APP_VERSION = '3.2.1';
+  const APP_BUILD = 321;
+
+  const SUBTITLE_COLOR_SWATCHES = [
+    '#ffffff', '#f8fafc', '#fef08a', '#ffe066', '#fbbf24', '#fb923c',
+    '#f87171', '#fda4af', '#f472b6', '#e879f9', '#c084fc', '#a78bfa',
+    '#7dd3fc', '#60a5fa', '#34d399', '#a3e635', '#cbd5e1', '#94a3b8'
+  ];
+
+  const SUBTITLE_FONT_PRESETS = [
+    { id: '', label: 'Mặc định', stack: 'inherit', gfont: '' },
+    { id: 'Be Vietnam Pro', label: 'Be Vietnam Pro', stack: "'Be Vietnam Pro', sans-serif", gfont: 'Be+Vietnam+Pro:wght@500;600;700' },
+    { id: 'Inter', label: 'Inter', stack: "'Inter', sans-serif", gfont: 'Inter:wght@500;600;700' },
+    { id: 'Roboto', label: 'Roboto', stack: "'Roboto', sans-serif", gfont: 'Roboto:wght@500;700' },
+    { id: 'Noto Serif', label: 'Noto Serif', stack: "'Noto Serif', serif", gfont: 'Noto+Serif:wght@500;700' },
+    { id: 'Montserrat', label: 'Montserrat', stack: "'Montserrat', sans-serif", gfont: 'Montserrat:wght@500;600;700' },
+    { id: 'Nunito', label: 'Nunito', stack: "'Nunito', sans-serif", gfont: 'Nunito:wght@600;700' },
+    { id: 'JetBrains Mono', label: 'JetBrains Mono', stack: "'JetBrains Mono', monospace", gfont: 'JetBrains+Mono:wght@500;700' }
+  ];
+
+  const CUSTOM_FONTS_STORAGE_KEY = 'mf.customSubFonts';
+  const CUSTOM_FONTS_IDB_NAME = 'ManiFlixFontDB';
+  const CUSTOM_FONTS_IDB_STORE = 'fonts';
+  const FONT_PROXY_ENDPOINT = 'https://phim.maniakov.bond/api/font-proxy';
 
   const THEME_PRESETS = [
     {
@@ -159,7 +181,9 @@
       shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
       send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
       trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-      external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>'
+      external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+      link2: '<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/>',
+      upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
     };
     return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0">${paths[name] || ''}</svg>`;
   }
@@ -236,8 +260,11 @@
       autoNext: true,
       uiLang: 'vi',
       defaultSubLang: 'vi',
-      langOnboarded: false
+      langOnboarded: false,
+      subColor: '#ffffff',
+      subFont: ''
     }, safeJsonParse(localStorage.getItem('mf.prefs') || '{}', {}))),
+    customSubFonts: safeJsonParse(localStorage.getItem(CUSTOM_FONTS_STORAGE_KEY) || '[]', []),
     desktop: { width: 1180, height: 760, fullscreen: false, maximized: false, layoutMode: 'desktop', monitorName: 'Primary', refreshRateHz: 60 },
     appInfo: { ok: true, os: 'windows', arch: 'x86_64', pkgFormat: 'exe', version: APP_VERSION, build: APP_BUILD },
     updateInfo: null,
@@ -427,6 +454,446 @@
     root.setProperty('--phone-cols', String(state.prefs.phoneCols || 3));
     const amb = document.getElementById('ambientBackdrop');
     if (amb) amb.style.display = state.prefs.ambient ? 'block' : 'none';
+    applySubtitleStyle();
+  }
+
+  function normalizeSubHexColor(raw, fallback = '#ffffff') {
+    const s = String(raw || '').trim();
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(s);
+    return m ? `#${m[1].toLowerCase()}` : fallback;
+  }
+
+  function saveCustomSubFonts() {
+    localStorage.setItem(CUSTOM_FONTS_STORAGE_KEY, JSON.stringify(state.customSubFonts || []));
+  }
+
+  function openFontDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = indexedDB.open(CUSTOM_FONTS_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(CUSTOM_FONTS_IDB_STORE)) {
+          db.createObjectStore(CUSTOM_FONTS_IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB error'));
+    });
+  }
+
+  async function idbPutFont(record) {
+    const db = await openFontDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(CUSTOM_FONTS_IDB_STORE, 'readwrite');
+      tx.objectStore(CUSTOM_FONTS_IDB_STORE).put(record);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB write failed')); };
+    });
+  }
+
+  async function idbGetFont(id) {
+    const db = await openFontDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(CUSTOM_FONTS_IDB_STORE, 'readonly');
+      const req = tx.objectStore(CUSTOM_FONTS_IDB_STORE).get(id);
+      req.onsuccess = () => { db.close(); resolve(req.result || null); };
+      req.onerror = () => { db.close(); reject(req.error || new Error('IndexedDB read failed')); };
+    });
+  }
+
+  async function idbDeleteFont(id) {
+    try {
+      const db = await openFontDb();
+      await new Promise((resolve) => {
+        const tx = db.transaction(CUSTOM_FONTS_IDB_STORE, 'readwrite');
+        tx.objectStore(CUSTOM_FONTS_IDB_STORE).delete(id);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); resolve(); };
+      });
+    } catch {}
+  }
+
+  function ensureBuiltInSubFontLoaded(fontId) {
+    const preset = SUBTITLE_FONT_PRESETS.find(f => f.id === fontId);
+    if (!preset || !preset.gfont) return;
+    const linkId = 'mfSubPresetFont_' + preset.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (document.getElementById(linkId)) return;
+    const link = document.createElement('link');
+    link.id = linkId;
+    link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?family=${preset.gfont}&display=swap`;
+    document.head.appendChild(link);
+  }
+
+  function getSubtitleFontCss(fontId) {
+    const val = String(fontId || '').trim();
+    if (!val) return 'inherit';
+    const preset = SUBTITLE_FONT_PRESETS.find(f => f.id === val);
+    if (preset) return preset.stack;
+    const custom = (state.customSubFonts || []).find(f => f.id === val || f.family === val);
+    const family = (custom ? custom.family : val).replace(/['"\\]/g, '');
+    return family ? `'${family}', sans-serif` : 'inherit';
+  }
+
+  function applySubtitleStyle() {
+    const color = normalizeSubHexColor(state.prefs.subColor, '#ffffff');
+    state.prefs.subColor = color;
+    const fontId = String(state.prefs.subFont || '').trim();
+    if (fontId) ensureBuiltInSubFontLoaded(fontId);
+    const fontCss = getSubtitleFontCss(fontId);
+    const root = document.documentElement.style;
+    root.setProperty('--mf-sub-color', color);
+    root.setProperty('--mf-sub-font', fontCss);
+
+    let styleEl = document.getElementById('mfSubCueDynamicStyle');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'mfSubCueDynamicStyle';
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent =
+      `.player-stage video::cue { color: ${color} !important; font-family: ${fontCss} !important; }\n` +
+      `.player-sub-line { color: ${color} !important; font-family: ${fontCss} !important; }`;
+  }
+
+  function injectCustomFontCss(id, cssText) {
+    const styleId = `mfCustomFontCss_${id}`;
+    let el = document.getElementById(styleId);
+    if (!el) {
+      el = document.createElement('style');
+      el.id = styleId;
+      document.head.appendChild(el);
+    }
+    el.textContent = cssText;
+  }
+
+  async function registerFontFaceFromSource(family, source) {
+    const face = new FontFace(family, source);
+    const loaded = await face.load();
+    document.fonts.add(loaded);
+    return loaded;
+  }
+
+  async function importSubFontFromUrl(rawUrl) {
+    const trimmed = String(rawUrl || '').trim();
+    if (!/^https?:\/\/\S+$/i.test(trimmed)) {
+      throw new Error('Link font phải bắt đầu bằng http:// hoặc https://');
+    }
+    const proxyEndpoint = `${FONT_PROXY_ENDPOINT}?mode=web&url=${encodeURIComponent(trimmed)}`;
+    let resp;
+    try {
+      resp = await fetch(proxyEndpoint, { cache: 'no-store' });
+    } catch {
+      resp = await fetch(`/api/font-proxy?mode=web&url=${encodeURIComponent(trimmed)}`, { cache: 'no-store' });
+    }
+    if (!resp.ok) {
+      throw new Error(`Không tải được font (HTTP ${resp.status})`);
+    }
+    const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+    const id = 'cf_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    let displayName = '';
+    let family = '';
+
+    if (ct.includes('application/json')) {
+      const payload = await resp.json();
+      if (!payload || payload.ok === false) {
+        throw new Error(payload?.error || 'Không thể nạp font từ URL này');
+      }
+      const rawFamily = String(payload.family || '').trim().replace(/['"\\]/g, '');
+      if (payload.kind === 'css' && payload.css) {
+        family = rawFamily || `CustomFont_${id}`;
+        displayName = rawFamily || 'Custom Web Font';
+        injectCustomFontCss(id, String(payload.css));
+        state.customSubFonts = [
+          ...(state.customSubFonts || []).filter(f => f.sourceUrl !== trimmed),
+          { id, name: displayName, family, sourceType: 'url', kind: 'css', sourceUrl: trimmed, css: String(payload.css), createdAt: Date.now() }
+        ];
+      } else if (payload.proxyUrl) {
+        family = `MF_${id}`;
+        displayName = rawFamily || trimmed.split('/').pop()?.split('?')[0] || 'Custom Font';
+        await registerFontFaceFromSource(family, `url("${String(payload.proxyUrl).replace(/"/g, '\\"')}")`);
+        state.customSubFonts = [
+          ...(state.customSubFonts || []).filter(f => f.sourceUrl !== trimmed),
+          { id, name: displayName, family, sourceType: 'url', kind: 'binary', sourceUrl: trimmed, proxyUrl: String(payload.proxyUrl), createdAt: Date.now() }
+        ];
+      } else {
+        throw new Error('Phản hồi font không hợp lệ');
+      }
+    } else if (ct.includes('text/css')) {
+      const cssText = await resp.text();
+      const famMatch = /font-family:\s*['"]?([^'";]+)['"]?/i.exec(cssText);
+      family = (famMatch ? famMatch[1] : `CustomFont_${id}`).trim().replace(/['"\\]/g, '');
+      displayName = family;
+      injectCustomFontCss(id, cssText);
+      state.customSubFonts = [
+        ...(state.customSubFonts || []).filter(f => f.sourceUrl !== trimmed),
+        { id, name: displayName, family, sourceType: 'url', kind: 'css', sourceUrl: trimmed, css: cssText, createdAt: Date.now() }
+      ];
+    } else {
+      const buf = await resp.arrayBuffer();
+      const baseName = (trimmed.split('/').pop() || 'Custom Font').split('?')[0].replace(/\.[^.]+$/, '') || 'Custom Font';
+      family = `MF_${id}`;
+      displayName = baseName;
+      await registerFontFaceFromSource(family, buf);
+      await idbPutFont({ id, buffer: buf, fileName: displayName });
+      state.customSubFonts = [
+        ...(state.customSubFonts || []).filter(f => f.sourceUrl !== trimmed),
+        { id, name: displayName, family, sourceType: 'url', kind: 'binary', sourceUrl: trimmed, createdAt: Date.now() }
+      ];
+    }
+
+    saveCustomSubFonts();
+    state.prefs.subFont = id;
+    savePrefs();
+    return displayName;
+  }
+
+  async function importSubFontFromFile(file) {
+    if (!file) throw new Error('Chưa chọn file font');
+    const buf = await file.arrayBuffer();
+    if (!buf || !buf.byteLength) throw new Error('File font rỗng');
+    const id = 'cf_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const cleanName = String(file.name || 'Custom Font').replace(/\.[^.]+$/, '').trim() || 'Custom Font';
+    const family = `MF_${id}`;
+    await registerFontFaceFromSource(family, buf);
+    await idbPutFont({ id, buffer: buf, mimeType: file.type || '', fileName: file.name || cleanName });
+    state.customSubFonts = [
+      ...(state.customSubFonts || []),
+      { id, name: cleanName, family, sourceType: 'file', fileName: file.name || '', createdAt: Date.now() }
+    ];
+    saveCustomSubFonts();
+    state.prefs.subFont = id;
+    savePrefs();
+    return cleanName;
+  }
+
+  async function deleteCustomSubFont(fontId) {
+    const list = state.customSubFonts || [];
+    state.customSubFonts = list.filter(f => f.id !== fontId);
+    saveCustomSubFonts();
+    const styleEl = document.getElementById(`mfCustomFontCss_${fontId}`);
+    if (styleEl) styleEl.remove();
+    await idbDeleteFont(fontId);
+    if (state.prefs.subFont === fontId) {
+      state.prefs.subFont = '';
+      savePrefs();
+    } else {
+      applySubtitleStyle();
+    }
+  }
+
+  async function restoreSavedCustomFonts() {
+    const list = state.customSubFonts || [];
+    if (!list.length) return;
+    for (const item of list) {
+      try {
+        if (item.sourceType === 'file') {
+          const rec = await idbGetFont(item.id);
+          if (rec && rec.buffer) {
+            await registerFontFaceFromSource(item.family, rec.buffer);
+          }
+        } else if (item.sourceType === 'url') {
+          if (item.kind === 'css' && item.css) {
+            injectCustomFontCss(item.id, item.css);
+          } else if (item.proxyUrl) {
+            await registerFontFaceFromSource(item.family, `url("${String(item.proxyUrl).replace(/"/g, '\\"')}")`);
+          } else {
+            const rec = await idbGetFont(item.id);
+            if (rec && rec.buffer) {
+              await registerFontFaceFromSource(item.family, rec.buffer);
+            }
+          }
+        }
+      } catch {}
+    }
+    applySubtitleStyle();
+  }
+
+  function buildSubtitleStyleMarkup(prefix, includePreview = true) {
+    const activeColor = normalizeSubHexColor(state.prefs.subColor, '#ffffff');
+    const activeFont = String(state.prefs.subFont || '').trim();
+    const customFonts = state.customSubFonts || [];
+    const isCustomSelected = customFonts.some(f => f.id === activeFont);
+
+    return `
+      <div class="sub-style-hdr">
+        <span style="font-size:12.5px;font-weight:700">${tr('Màu chữ phụ đề', 'Subtitle Color')}</span>
+        <span class="s-sub" id="${prefix}SubColorHex">${esc(activeColor.toUpperCase())}</span>
+      </div>
+      <div class="sub-color-swatches">
+        ${SUBTITLE_COLOR_SWATCHES.map(hex => `
+          <button type="button" class="sub-color-swatch ${activeColor === hex ? 'active' : ''}" data-sub-swatch="${hex}" style="background:${hex}" title="${hex}" aria-label="${hex}"></button>
+        `).join('')}
+        <label class="sub-color-picker-wrap" title="${tr('Chọn màu tự do', 'Custom color')}">
+          <input type="color" class="sub-color-picker-input" id="${prefix}SubColorPicker" value="${esc(activeColor)}" aria-label="${tr('Chọn màu phụ đề tự do', 'Custom subtitle color')}" />
+          <span>${tr('Tuỳ chọn', 'Custom')}</span>
+        </label>
+      </div>
+      <div class="sub-style-hdr" style="margin-top:4px">
+        <span style="font-size:12.5px;font-weight:700">${tr('Font chữ phụ đề', 'Subtitle Font')}</span>
+      </div>
+      <div class="sub-font-controls">
+        <select id="${prefix}SelSubFont">
+          ${SUBTITLE_FONT_PRESETS.map(f => `<option value="${esc(f.id)}" ${activeFont === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
+          ${customFonts.map(cf => `<option value="${esc(cf.id)}" ${activeFont === cf.id ? 'selected' : ''}>${esc(cf.name)} (${cf.sourceType === 'file' ? 'File' : 'URL'})</option>`).join('')}
+        </select>
+        <button type="button" class="sub-icon-btn" id="${prefix}BtnFontMenu" title="${tr('Thêm font từ URL hoặc file', 'Import font from URL or file')}" aria-label="${tr('Thêm font', 'Add font')}">
+          ${svgIcon('link2', 14)}
+        </button>
+        ${isCustomSelected ? `<button type="button" class="sub-icon-btn" id="${prefix}BtnDelCustomFont" title="${tr('Xoá font tuỳ chỉnh này', 'Remove custom font')}">${svgIcon('trash', 13)}</button>` : ''}
+        <input type="file" id="${prefix}InputFontFile" class="hidden" accept=".ttf,.otf,.woff,.woff2,.eot,.ttc,.dfont,.svg" />
+      </div>
+      <div class="sub-font-menu hidden" id="${prefix}SubFontMenu">
+        <div class="sub-font-menu-actions">
+          <button type="button" class="tb-btn" id="${prefix}BtnFontOptUrl">${svgIcon('link2', 13)}<span>Dán link URL</span></button>
+          <button type="button" class="tb-btn" id="${prefix}BtnFontOptFile">${svgIcon('upload', 13)}<span>Tải file font</span></button>
+        </div>
+        <div class="sub-font-url-box hidden" id="${prefix}SubFontUrlBox">
+          <input type="url" class="sub-font-url-input" id="${prefix}InputFontUrl" placeholder="https://fonts.googleapis.com/... hoặc link .woff2/.ttf" />
+          <button type="button" class="btn-accent" style="padding:7px 12px;font-size:12px" id="${prefix}BtnApplyFontUrl">Tải</button>
+        </div>
+      </div>
+      ${includePreview ? `
+      <div class="sub-preview-box">
+        <span class="sub-preview-text" id="${prefix}SubPreviewText">Phụ đề xem thử • Subtitle Preview 123</span>
+      </div>` : ''}
+    `;
+  }
+
+  function bindSubtitleStyleControls(container, prefix, onChangeCallback) {
+    if (!container) return;
+    const refresh = () => {
+      applySubtitleStyle();
+      const hexLbl = container.querySelector(`#${prefix}SubColorHex`);
+      if (hexLbl) hexLbl.textContent = normalizeSubHexColor(state.prefs.subColor, '#ffffff').toUpperCase();
+      const picker = container.querySelector(`#${prefix}SubColorPicker`);
+      if (picker && document.activeElement !== picker) {
+        picker.value = normalizeSubHexColor(state.prefs.subColor, '#ffffff');
+      }
+      container.querySelectorAll('[data-sub-swatch]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.subSwatch === state.prefs.subColor);
+      });
+      if (onChangeCallback) onChangeCallback();
+    };
+
+    container.querySelectorAll('[data-sub-swatch]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        state.prefs.subColor = normalizeSubHexColor(btn.dataset.subSwatch, '#ffffff');
+        savePrefs();
+        refresh();
+      };
+    });
+
+    const picker = container.querySelector(`#${prefix}SubColorPicker`);
+    if (picker) {
+      picker.oninput = (e) => {
+        e.stopPropagation();
+        state.prefs.subColor = normalizeSubHexColor(picker.value, '#ffffff');
+        savePrefs();
+        refresh();
+      };
+      picker.onchange = () => {
+        state.prefs.subColor = normalizeSubHexColor(picker.value, '#ffffff');
+        savePrefs();
+        refresh();
+      };
+    }
+
+    const selFont = container.querySelector(`#${prefix}SelSubFont`);
+    if (selFont) {
+      selFont.onchange = () => {
+        state.prefs.subFont = selFont.value;
+        savePrefs();
+        refresh();
+        if (prefix === 'settings') render();
+      };
+    }
+
+    const btnDel = container.querySelector(`#${prefix}BtnDelCustomFont`);
+    if (btnDel) {
+      btnDel.onclick = async (e) => {
+        e.stopPropagation();
+        await deleteCustomSubFont(state.prefs.subFont);
+        toast('Đã xoá font phụ đề');
+        if (onChangeCallback) onChangeCallback(true);
+        if (prefix === 'settings') render();
+      };
+    }
+
+    const btnMenu = container.querySelector(`#${prefix}BtnFontMenu`);
+    const fontMenu = container.querySelector(`#${prefix}SubFontMenu`);
+    const btnOptUrl = container.querySelector(`#${prefix}BtnFontOptUrl`);
+    const btnOptFile = container.querySelector(`#${prefix}BtnFontOptFile`);
+    const urlBox = container.querySelector(`#${prefix}SubFontUrlBox`);
+    const inpUrl = container.querySelector(`#${prefix}InputFontUrl`);
+    const btnApplyUrl = container.querySelector(`#${prefix}BtnApplyFontUrl`);
+    const inpFile = container.querySelector(`#${prefix}InputFontFile`);
+
+    if (btnMenu && fontMenu) {
+      btnMenu.onclick = (e) => {
+        e.stopPropagation();
+        const open = fontMenu.classList.toggle('hidden');
+        btnMenu.classList.toggle('active', !open);
+      };
+    }
+    if (btnOptUrl && urlBox) {
+      btnOptUrl.onclick = (e) => {
+        e.stopPropagation();
+        urlBox.classList.remove('hidden');
+        if (inpUrl) inpUrl.focus();
+      };
+    }
+    if (btnOptFile && inpFile) {
+      btnOptFile.onclick = (e) => {
+        e.stopPropagation();
+        inpFile.value = '';
+        inpFile.click();
+      };
+    }
+    if (inpFile) {
+      inpFile.onchange = async () => {
+        const file = inpFile.files && inpFile.files[0];
+        if (!file) return;
+        try {
+          const name = await importSubFontFromFile(file);
+          toast(`Đã nạp font: ${name}`);
+          if (onChangeCallback) onChangeCallback(true);
+          if (prefix === 'settings') render();
+        } catch (err) {
+          toast(err?.message || 'Không thể nạp file font này');
+        }
+      };
+    }
+    const submitUrl = async () => {
+      if (!inpUrl || !btnApplyUrl) return;
+      const val = inpUrl.value.trim();
+      if (!val) { toast('Vui lòng dán link URL font'); return; }
+      btnApplyUrl.disabled = true;
+      btnApplyUrl.textContent = '...';
+      try {
+        const name = await importSubFontFromUrl(val);
+        toast(`Đã nạp font: ${name}`);
+        if (onChangeCallback) onChangeCallback(true);
+        if (prefix === 'settings') render();
+      } catch (err) {
+        toast(err?.message || 'Không thể tải font từ URL');
+      } finally {
+        btnApplyUrl.disabled = false;
+        btnApplyUrl.textContent = 'Tải';
+      }
+    };
+    if (btnApplyUrl) btnApplyUrl.onclick = (e) => { e.stopPropagation(); submitUrl(); };
+    if (inpUrl) {
+      inpUrl.onkeydown = (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); submitUrl(); }
+      };
+    }
   }
 
   function applyServerTheme(tc) {
@@ -1833,6 +2300,9 @@ async function confirmSecretMode() {
                 <option value="off" ${state.prefs.defaultSubLang === 'off' ? 'selected' : ''}>Tắt phụ đề</option>
               </select>
             </div>
+            <div class="s-row sub-style-row" id="settingsSubStyleWrap">
+              ${buildSubtitleStyleMarkup('settings', true)}
+            </div>
           </div>
         </div>
 
@@ -2590,6 +3060,8 @@ async function confirmSecretMode() {
       closeDrawer: () => { if (active) active.setDrawer(false); },
       isAspectOpen: () => !!(active && active.aspectOpen),
       closeAspect: () => { if (active) active.setAspectPopover(false); },
+      isSubStyleOpen: () => !!(active && active.subStyleOpen),
+      closeSubStyle: () => { if (active) active.setSubStylePopover(false); },
       close: () => { if (active) active.close(); },
       togglePlay: () => { if (active) active.togglePlay(); },
       seekBy: (sec) => { if (active) active.seekBy(sec); },
@@ -2620,6 +3092,7 @@ async function confirmSecretMode() {
     let drawerOpen = false;
     let drawerFilter = '';
     let aspectPopoverOpen = false;
+    let subStylePopoverOpen = false;
     let aspectState = loadSavedAspectState();
     let aspectResizeObserver = null;
     let hudTimer = null;
@@ -2710,6 +3183,7 @@ async function confirmSecretMode() {
                 <button class="p-btn p-sub-val" id="btnSubDelayReset" type="button" title="Đặt lại độ trễ phụ đề 0.0s">0.0s</button>
                 <button class="p-btn p-sub-step" id="btnSubDelayPlus" type="button" title="Tiến phụ đề 0.5 giây (])">+</button>
               </div>
+              <button class="p-btn" id="btnPlayerSubStyle" type="button" aria-expanded="false" aria-controls="playerSubPopover" title="Màu & Font phụ đề">${svgIcon('subtitles', 14)}<span>Aa</span></button>
               <select class="p-select" id="selPlayerQuality" title="Chất lượng HLS">
                 <option value="-1" selected>Auto</option>
               </select>
@@ -2765,6 +3239,14 @@ async function confirmSecretMode() {
           </div>
         </div>
 
+        <div class="player-sub-popover hidden" id="playerSubPopover" role="dialog" aria-label="Tuỳ chỉnh phụ đề">
+          <div class="aspect-pop-hdr">
+            <strong>Kiểu chữ phụ đề</strong>
+            <button type="button" class="p-btn p-btn-icon" id="btnCloseSubPopover" title="Đóng">${svgIcon('close', 13)}</button>
+          </div>
+          <div id="playerSubStyleBody" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+
         <aside class="player-drawer" id="playerDrawer">
           <div class="player-drawer-hdr">
             <strong>Danh sách tập & Máy chủ</strong>
@@ -2816,9 +3298,9 @@ async function confirmSecretMode() {
     function wakeHud() {
       overlay.classList.remove('hud-hidden');
       clearTimeout(hudTimer);
-      if (!video.paused && !drawerOpen && !aspectPopoverOpen && !draggingScrub) {
+      if (!video.paused && !drawerOpen && !aspectPopoverOpen && !subStylePopoverOpen && !draggingScrub) {
         hudTimer = setTimeout(() => {
-          if (!video.paused && !drawerOpen && !aspectPopoverOpen && !draggingScrub) {
+          if (!video.paused && !drawerOpen && !aspectPopoverOpen && !subStylePopoverOpen && !draggingScrub) {
             overlay.classList.add('hud-hidden');
           }
         }, 3000);
@@ -3244,15 +3726,44 @@ async function confirmSecretMode() {
       return firstValid >= 0 ? firstValid : 0;
     }
 
+    function isManagedStreamUrl(rawUrl) {
+      return rawUrl.includes('/api/hls-master/') ||
+        rawUrl.includes('/api/ani-master/') ||
+        rawUrl.includes('/api/hls-src/') ||
+        rawUrl.includes('/api/clean-m3u8');
+    }
+
+    function appendStreamQueryParams(rawUrl, subLang, withAp) {
+      const hashIdx = rawUrl.indexOf('#');
+      const base = hashIdx >= 0 ? rawUrl.slice(0, hashIdx) : rawUrl;
+      const hash = hashIdx >= 0 ? rawUrl.slice(hashIdx) : '';
+      const qIdx = base.indexOf('?');
+      const pathPart = qIdx >= 0 ? base.slice(0, qIdx) : base;
+      const queryPart = qIdx >= 0 ? base.slice(qIdx + 1) : '';
+      const params = new URLSearchParams(queryPart);
+      params.set('sub', subLang || 'vi');
+      if (withAp) params.set('ap', '1');
+      const qs = params.toString();
+      return (qs ? `${pathPart}?${qs}` : pathPart) + hash;
+    }
+
+    function resolveStreamUrl(rawUrl, subLang, withAp = false) {
+      if (isManagedStreamUrl(rawUrl)) {
+        return appendStreamQueryParams(rawUrl, subLang, withAp);
+      }
+      return `/api/clean-m3u8?url=${encodeURIComponent(rawUrl)}&sub=${encodeURIComponent(subLang)}${withAp ? '&ap=1' : ''}`;
+    }
+
     function handleStreamFailure(srcUrl, rawUrl, resumeSec) {
       const hasVirtualHash = rawUrl.includes('#');
-      const fbUrl = hasVirtualHash
-        ? (`/api/clean-m3u8?url=${encodeURIComponent(rawUrl)}&sub=${encodeURIComponent(activeSubLang)}&ap=1`)
+      const isManaged = isManagedStreamUrl(rawUrl);
+      const fbUrl = (hasVirtualHash || isManaged)
+        ? resolveStreamUrl(rawUrl, activeSubLang, true)
         : rawUrl;
       if (!triedFallbackOnCurrentServer && srcUrl !== fbUrl) {
         triedFallbackOnCurrentServer = true;
-        curSrcIsClean = hasVirtualHash;
-        attachStream(fbUrl, hasVirtualHash ? 'Dự phòng (Relay)' : 'Dự phòng (Trực tiếp)', rawUrl, resumeSec);
+        curSrcIsClean = hasVirtualHash || isManaged;
+        attachStream(fbUrl, (hasVirtualHash || isManaged) ? 'Dự phòng (Relay)' : 'Dự phòng (Trực tiếp)', rawUrl, resumeSec);
         return;
       }
       triedFallbackOnCurrentServer = true;
@@ -3412,7 +3923,7 @@ async function confirmSecretMode() {
       }
 
       const rawUrl = ep.link_m3u8.trim();
-      const cleanUrl = `/api/clean-m3u8?url=${encodeURIComponent(rawUrl)}&sub=${encodeURIComponent(activeSubLang)}`;
+      const cleanUrl = resolveStreamUrl(rawUrl, activeSubLang, false);
       attachStream(cleanUrl, 'Tối ưu HD', rawUrl, resumeSec);
 
       const epDigits = (ep.slug || String(episodeIndex + 1)).replace(/\D+/g, '') || '1';
@@ -3528,13 +4039,17 @@ async function confirmSecretMode() {
     const topbarEl = document.getElementById('playerTopbar');
     const bottomHudEl = document.getElementById('playerBottomHud');
     const aspectPopEl = document.getElementById('playerAspectPopover');
+    const subPopEl = document.getElementById('playerSubPopover');
+    const subPopBodyEl = document.getElementById('playerSubStyleBody');
+    const btnSubStyle = document.getElementById('btnPlayerSubStyle');
     const btnAspect = document.getElementById('btnPlayerAspect');
-    [topbarEl, bottomHudEl, aspectPopEl].forEach(el => {
+    [topbarEl, bottomHudEl, aspectPopEl, subPopEl].forEach(el => {
       if (!el) return;
       el.addEventListener('click', (e) => e.stopPropagation());
       el.addEventListener('dblclick', (e) => e.stopPropagation());
     });
     stage.addEventListener('click', () => {
+      if (subStylePopoverOpen) { setSubStylePopover(false); return; }
       if (aspectPopoverOpen) { setAspectPopover(false); return; }
       if (drawerOpen) { setDrawer(false); return; }
       togglePlay();
@@ -3660,6 +4175,7 @@ async function confirmSecretMode() {
     function setAspectPopover(open) {
       aspectPopoverOpen = !!open;
       if (aspectPopEl) aspectPopEl.classList.toggle('hidden', !aspectPopoverOpen);
+      if (aspectPopoverOpen && subStylePopoverOpen) setSubStylePopover(false);
       if (aspectPopoverOpen && drawerOpen) setDrawer(false);
       applyAspectTransform(false);
       wakeHud();
@@ -3670,6 +4186,39 @@ async function confirmSecretMode() {
         clearGamepadFocus();
       }
     }
+
+    function renderPlayerSubStyleBody() {
+      if (!subPopBodyEl) return;
+      subPopBodyEl.innerHTML = buildSubtitleStyleMarkup('player', true);
+      bindSubtitleStyleControls(subPopBodyEl, 'player', (needsRebuild) => {
+        if (needsRebuild) renderPlayerSubStyleBody();
+        wakeHud();
+      });
+    }
+
+    function setSubStylePopover(open) {
+      subStylePopoverOpen = !!open;
+      if (subPopEl) subPopEl.classList.toggle('hidden', !subStylePopoverOpen);
+      if (btnSubStyle) {
+        btnSubStyle.classList.toggle('active', subStylePopoverOpen);
+        btnSubStyle.setAttribute('aria-expanded', String(subStylePopoverOpen));
+      }
+      if (subStylePopoverOpen) {
+        if (aspectPopoverOpen) setAspectPopover(false);
+        if (drawerOpen) setDrawer(false);
+        renderPlayerSubStyleBody();
+      }
+      wakeHud();
+    }
+
+    if (btnSubStyle) {
+      btnSubStyle.onclick = (e) => {
+        e.stopPropagation();
+        setSubStylePopover(!subStylePopoverOpen);
+      };
+    }
+    const btnCloseSubPop = document.getElementById('btnCloseSubPopover');
+    if (btnCloseSubPop) btnCloseSubPop.onclick = () => setSubStylePopover(false);
 
     if (btnAspect) {
       btnAspect.onclick = (e) => {
@@ -3738,12 +4287,18 @@ async function confirmSecretMode() {
       const ep = currentEp();
       if (!ep) return;
       const rawUrl = ep.link_m3u8.trim();
-      const cleanUrl = `/api/clean-m3u8?url=${encodeURIComponent(rawUrl)}&sub=${encodeURIComponent(activeSubLang)}`;
+      const cleanUrl = resolveStreamUrl(rawUrl, activeSubLang, false);
       const hasVirtualHash = rawUrl.includes('#');
-      const fbUrl = hasVirtualHash ? (cleanUrl + '&ap=1') : rawUrl;
+      const isManaged = isManagedStreamUrl(rawUrl);
+      const fbUrl = (hasVirtualHash || isManaged) ? resolveStreamUrl(rawUrl, activeSubLang, true) : rawUrl;
       const curPos = video.currentTime || 0;
       curSrcIsClean = !curSrcIsClean;
-      attachStream(curSrcIsClean ? cleanUrl : fbUrl, curSrcIsClean ? 'Tối ưu HD' : (hasVirtualHash ? 'Dự phòng (Relay)' : 'Dự phòng (Trực tiếp)'), rawUrl, curPos);
+      attachStream(
+        curSrcIsClean ? cleanUrl : fbUrl,
+        curSrcIsClean ? 'Tối ưu HD' : ((hasVirtualHash || isManaged) ? 'Dự phòng (Relay)' : 'Dự phòng (Trực tiếp)'),
+        rawUrl,
+        curPos
+      );
       wakeHud();
     };
 
@@ -3951,6 +4506,8 @@ async function confirmSecretMode() {
       setDrawer,
       get aspectOpen() { return aspectPopoverOpen; },
       setAspectPopover,
+      get subStyleOpen() { return subStylePopoverOpen; },
+      setSubStylePopover,
       close: closePlayer,
       togglePlay,
       seekBy,
@@ -4769,6 +5326,8 @@ async function confirmSecretMode() {
     if (selUiLang) selUiLang.onchange = () => { state.prefs.uiLang = selUiLang.value; savePrefs(); render(); };
     const selDefSub = document.getElementById('selDefaultSub');
     if (selDefSub) selDefSub.onchange = () => { state.prefs.defaultSubLang = selDefSub.value; savePrefs(); };
+    const settingsSubWrap = document.getElementById('settingsSubStyleWrap');
+    if (settingsSubWrap) bindSubtitleStyleControls(settingsSubWrap, 'settings');
     bindChk('chkAutoAds', 'autoCutAds');
     bindChk('chkAutoNext', 'autoNext');
     bindChk('chkAmbient', 'ambient', () => render());
@@ -4786,7 +5345,9 @@ async function confirmSecretMode() {
         autoNext: true,
         uiLang: state.prefs.uiLang || 'vi',
         defaultSubLang: state.prefs.defaultSubLang || 'vi',
-        langOnboarded: state.prefs.langOnboarded
+        langOnboarded: state.prefs.langOnboarded,
+        subColor: '#ffffff',
+        subFont: ''
       });
       savePrefs(); toast('Đã đặt lại mặc định'); render();
     };
@@ -4919,6 +5480,11 @@ async function confirmSecretMode() {
         windowOp('unfullscreen');
         return;
       }
+      if (playerCtrl.isSubStyleOpen()) {
+        e.preventDefault();
+        playerCtrl.closeSubStyle();
+        return;
+      }
       if (playerCtrl.isAspectOpen()) {
         e.preventDefault();
         playerCtrl.closeAspect();
@@ -4972,7 +5538,7 @@ async function confirmSecretMode() {
 
     if (!playerCtrl.isOpen()) return;
 
-    if (e.code === 'Space' && activeTag === 'BUTTON' && activeEl?.closest('#playerAspectPopover')) {
+    if (e.code === 'Space' && activeTag === 'BUTTON' && (activeEl?.closest('#playerAspectPopover') || activeEl?.closest('#playerSubPopover'))) {
       return;
     }
 
@@ -5127,9 +5693,10 @@ async function confirmSecretMode() {
 
   function getVisibleFocusableCandidates() {
     const aspectPop = playerCtrl.isAspectOpen() ? document.getElementById('playerAspectPopover') : null;
+    const subPop = playerCtrl.isSubStyleOpen() ? document.getElementById('playerSubPopover') : null;
     const modalRoot = document.getElementById('modalRoot');
     const activeModal = modalRoot && modalRoot.querySelector('.modal-card');
-    const scopeRoot = aspectPop || activeModal || document;
+    const scopeRoot = aspectPop || subPop || activeModal || document;
     const rawList = scopeRoot.querySelectorAll(GP_FOCUS_SELECTOR);
     const results = [];
     const maxY = window.innerHeight + 520;
@@ -5277,6 +5844,13 @@ async function confirmSecretMode() {
 
   function dispatchGamepadDirection(dir) {
     if (playerCtrl.isOpen()) {
+      if (playerCtrl.isSubStyleOpen()) {
+        if (dir === 'left') moveSpatialFocus(-1, 0);
+        else if (dir === 'right') moveSpatialFocus(1, 0);
+        else if (dir === 'up') moveSpatialFocus(0, -1);
+        else if (dir === 'down') moveSpatialFocus(0, 1);
+        return;
+      }
       if (playerCtrl.isAspectOpen()) {
         if (gpFocusedEl && gpFocusedEl.tagName === 'INPUT' && gpFocusedEl.type === 'range' && (dir === 'left' || dir === 'right')) {
           const curVal = parseFloat(gpFocusedEl.value) || 100;
@@ -5306,6 +5880,11 @@ async function confirmSecretMode() {
   function dispatchGamepadButtonDown(btnIndex) {
     gpInteracting = true;
     if (playerCtrl.isOpen()) {
+      if (playerCtrl.isSubStyleOpen()) {
+        if (btnIndex === 0) activateGamepadFocusedElement();
+        else if (btnIndex === 1) { playerCtrl.closeSubStyle(); clearGamepadFocus(); }
+        return;
+      }
       if (playerCtrl.isAspectOpen()) {
         if (btnIndex === 0) activateGamepadFocusedElement();
         else if (btnIndex === 1) { playerCtrl.closeAspect(); clearGamepadFocus(); }
@@ -5441,6 +6020,7 @@ async function confirmSecretMode() {
   }, { passive: true });
 
   applyTheme();
+  restoreSavedCustomFonts();
   syncDesktopChrome();
   updateAccountUI();
   bootstrapAuth();
