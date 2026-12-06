@@ -204,7 +204,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 3.2.1
+          Version: 3.2.2
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +271,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v3.2.1
+    name: Publish GitHub Release v3.2.2
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -289,16 +289,15 @@ jobs:
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Publish Release v3.2.1
+      - name: Publish Release v3.2.2
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.2.1
-          name: ManiFlix Desktop v3.2.1
+          tag_name: v3.2.2
+          name: ManiFlix Desktop v3.2.2
           body: |
-            ## ManiFlix Desktop v3.2.1 (Build 321 — Windows, macOS, Linux & Steam Deck)
-            - Tối ưu phát trực tiếp các luồng HLS, loại bỏ trung gian proxy trùng lặp và rút ngắn thời gian đệm khởi phát trên macOS.
-            - Mở rộng bảng 18 màu chữ phụ đề kèm bộ chọn màu tự do (Color Picker) đồng bộ trên Windows, macOS và Linux.
-            - Hỗ trợ tuỳ biến font chữ phụ đề với bộ font tích hợp, nhập font từ liên kết URL hoặc tải trực tiếp tệp font từ thiết bị.
+            ## ManiFlix Desktop v3.2.2 (Build 322 — Windows, macOS, Linux & Steam Deck)
+            - Bổ sung tính năng **Random Phim** kèm bộ lọc định dạng, năm phát hành, thể loại muốn xem và danh sách loại trừ (né Tình cảm, Phim AI, v.v.) đồng bộ trên Windows, macOS và Linux/Steam Deck.
+            - Tự động bỏ qua các phim đã ẩn và ghi nhớ kết quả vừa chọn để hạn chế lặp lại.
             - **Bản cài đặt**: `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
           files: |
             release-assets/ManiFlix.exe

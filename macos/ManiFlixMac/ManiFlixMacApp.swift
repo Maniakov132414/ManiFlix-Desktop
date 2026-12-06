@@ -69,6 +69,8 @@ struct MacRootShell: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTab: MacTab = .discover
     @State private var windowWidth: CGFloat = 1200
+    @State private var showRandomSheet = false
+    @State private var randomSelectedMovie: MovieItem?
 
     private var isCompactPhone: Bool { appState.isPhoneMode || windowWidth < 700 }
 
@@ -78,6 +80,14 @@ struct MacRootShell: View {
                 if isCompactPhone {
                     NavigationStack {
                         tabContent(for: selectedTab)
+                            .navigationDestination(isPresented: Binding(
+                                get: { randomSelectedMovie != nil },
+                                set: { if !$0 { randomSelectedMovie = nil } }
+                            )) {
+                                if let mv = randomSelectedMovie {
+                                    MovieDetailView(slug: mv.slug, seedMovie: mv)
+                                }
+                            }
                     }
                 } else {
                     NavigationSplitView {
@@ -112,6 +122,14 @@ struct MacRootShell: View {
                     } detail: {
                         NavigationStack {
                             tabContent(for: selectedTab)
+                                .navigationDestination(isPresented: Binding(
+                                    get: { randomSelectedMovie != nil },
+                                    set: { if !$0 { randomSelectedMovie = nil } }
+                                )) {
+                                    if let mv = randomSelectedMovie {
+                                        MovieDetailView(slug: mv.slug, seedMovie: mv)
+                                    }
+                                }
                         }
                     }
                 }
@@ -157,10 +175,23 @@ struct MacRootShell: View {
         .toolbar {
             ToolbarItemGroup(placement: .automatic) {
                 Button {
+                    showRandomSheet = true
+                } label: {
+                    Label("Ngẫu nhiên", systemImage: "die.face.5")
+                }
+                .help("Chọn phim ngẫu nhiên kèm bộ lọc")
+
+                Button {
                     appState.showAuthSheet = true
                 } label: {
                     Image(systemName: appState.isLoggedIn ? "person.crop.circle.fill" : "person.crop.circle")
                 }
+            }
+        }
+        .sheet(isPresented: $showRandomSheet) {
+            RandomMovieSheetView { movie in
+                showRandomSheet = false
+                randomSelectedMovie = movie
             }
         }
     }

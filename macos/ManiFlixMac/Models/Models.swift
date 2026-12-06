@@ -895,3 +895,10 @@ extension Array {
         indices.contains(index) ? self[index] : nil
     }
 }
+
+struct RandomMovieResponse: Codable {
+    let ok: Bool?
+    let totalMatched: Int?
+    let movie: MovieItem?
+    let error: String?
+}

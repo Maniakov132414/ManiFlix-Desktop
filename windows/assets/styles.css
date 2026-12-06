@@ -1340,3 +1340,96 @@ input.mf-gp-focus, select.mf-gp-focus, .nav-item.mf-gp-focus {
   .app-shell.desktop-mode .rail .movie-card { width: 182px; }
   .settings-wrap { max-width: 1080px; }
 }
+
+/* Random Movie Picker Modal */
+.rnd-modal-card {
+  max-width: 540px;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+.rnd-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  margin: 12px 0 6px;
+}
+.rnd-select-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rnd-select {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--card-stroke);
+  background: var(--card-fill);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  outline: none;
+}
+.rnd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rnd-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--card-stroke);
+  background: var(--card-fill);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.rnd-chip:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.28); }
+.rnd-chip.active-inc {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.rnd-chip.active-exc {
+  background: rgba(244, 63, 94, 0.20);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.65);
+}
+.rnd-preview {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--card-stroke);
+  background: rgba(0, 0, 0, 0.24);
+  min-height: 112px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.rnd-poster {
+  width: 82px;
+  height: 122px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--card-fill);
+  border: 1px solid var(--card-stroke);
+}
+.rnd-preview-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rnd-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}

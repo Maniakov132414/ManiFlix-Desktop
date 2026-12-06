@@ -115,7 +115,7 @@ final class ManiFlixAPI {
             || path.hasPrefix("/api/search") {
             return 60
         }
-        if (path.hasPrefix("/api/movie/") && !path.hasSuffix("/community"))
+        if (path.hasPrefix("/api/movie/") && !path.hasSuffix("/community") && !path.hasPrefix("/api/movie/random"))
             || path.hasPrefix("/api/franchise")
             || path.hasPrefix("/api/ads/") {
             return 90
@@ -180,8 +180,11 @@ final class ManiFlixAPI {
 
         var req = URLRequest(url: url)
         req.httpMethod = method
+        if ttl == nil {
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+        }
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("ManiFlixMac/3.2.1", forHTTPHeaderField: "User-Agent")
+        req.setValue("ManiFlixMac/3.2.2", forHTTPHeaderField: "User-Agent")
 
         if let token = token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -238,6 +241,25 @@ final class ManiFlixAPI {
 
     func fetchGenre(slug: String, page: Int = 1) async throws -> CategoryPageResponse {
         try await request(path: "/api/the-loai", query: [URLQueryItem(name: "slug", value: slug), URLQueryItem(name: "page", value: "\(page)")])
+    }
+
+    func fetchRandomMovie(
+        type: String? = nil,
+        minYear: Int? = nil,
+        include: [String] = [],
+        exclude: [String] = [],
+        excludeSlugs: [String] = []
+    ) async throws -> RandomMovieResponse {
+        var query: [URLQueryItem] = []
+        if let type, !type.isEmpty { query.append(URLQueryItem(name: "type", value: type)) }
+        if let minYear, minYear > 0 { query.append(URLQueryItem(name: "minYear", value: String(minYear))) }
+        if !include.isEmpty { query.append(URLQueryItem(name: "include", value: include.joined(separator: ","))) }
+        if !exclude.isEmpty { query.append(URLQueryItem(name: "exclude", value: exclude.joined(separator: ","))) }
+        if !excludeSlugs.isEmpty {
+            query.append(URLQueryItem(name: "excludeSlugs", value: Array(excludeSlugs.prefix(80)).joined(separator: ",")))
+        }
+        query.append(URLQueryItem(name: "t", value: String(Int(Date().timeIntervalSince1970 * 1000))))
+        return try await request(path: "/api/movie/random", query: query)
     }
 
     func searchMovies(query: String, page: Int = 1) async throws -> SearchResponse {
@@ -474,7 +496,7 @@ final class ManiFlixAPI {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-            req.setValue("ManiFlixMac/3.2.1", forHTTPHeaderField: "User-Agent")
+            req.setValue("ManiFlixMac/3.2.2", forHTTPHeaderField: "User-Agent")
             let t0 = CFAbsoluteTimeGetCurrent()
             let (_, response) = try await session.data(for: req)
             let ms = max(1.0, (CFAbsoluteTimeGetCurrent() - t0) * 1000.0)
@@ -534,7 +556,7 @@ final class ManiFlixAPI {
                     var req = URLRequest(url: url)
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-                    req.setValue("ManiFlixMac/3.2.1", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlixMac/3.2.2", forHTTPHeaderField: "User-Agent")
                     let (asyncBytes, response) = try await session.bytes(for: req)
                     guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                         throw APIError.badStatus((response as? HTTPURLResponse)?.statusCode ?? 0, "Download probe error")
@@ -598,7 +620,7 @@ final class ManiFlixAPI {
                     req.httpMethod = "POST"
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                    req.setValue("ManiFlixMac/3.2.1", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlixMac/3.2.2", forHTTPHeaderField: "User-Agent")
                     let start = CFAbsoluteTimeGetCurrent()
                     let (_, response) = try await session.upload(for: req, from: payload)
                     let end = CFAbsoluteTimeGetCurrent()

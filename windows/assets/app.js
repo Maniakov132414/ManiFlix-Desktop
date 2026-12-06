@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = '3.2.1';
-  const APP_BUILD = 321;
+  const APP_VERSION = '3.2.2';
+  const APP_BUILD = 322;
 
   const SUBTITLE_COLOR_SWATCHES = [
     '#ffffff', '#f8fafc', '#fef08a', '#ffe066', '#fbbf24', '#fb923c',
@@ -183,7 +183,8 @@
       trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
       external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
       link2: '<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/>',
-      upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
+      upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+      dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/>'
     };
     return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0">${paths[name] || ''}</svg>`;
   }
@@ -1576,6 +1577,258 @@
     document.getElementById('btnPickLangEn').onclick = () => choose('en');
     const cl = document.getElementById('btnCloseLangModal');
     if (cl) cl.onclick = () => { root.innerHTML = ''; };
+  }
+
+  const RANDOM_FILTER_KEY = 'mf.randomFilter.v1';
+  const RANDOM_FORMATS = [
+    { id: '', label: 'Tất cả định dạng' },
+    { id: 'single', label: 'Phim lẻ' },
+    { id: 'series', label: 'Phim bộ' },
+    { id: 'hoathinh', label: 'Hoạt hình' }
+  ];
+  const RANDOM_MIN_YEARS = [
+    { id: '', label: 'Mọi năm' },
+    { id: '2025', label: 'Từ 2025' },
+    { id: '2024', label: 'Từ 2024' },
+    { id: '2022', label: 'Từ 2022' },
+    { id: '2020', label: 'Từ 2020' },
+    { id: '2015', label: 'Từ 2015' },
+    { id: '2010', label: 'Từ 2010' }
+  ];
+  const RANDOM_INCLUDE_GENRES = [
+    { slug: 'hanh-dong', label: 'Hành động' },
+    { slug: 'vien-tuong', label: 'Viễn tưởng' },
+    { slug: 'kinh-di', label: 'Kinh dị' },
+    { slug: 'hai-huoc', label: 'Hài hước' },
+    { slug: 'phieu-luu', label: 'Phiêu lưu' },
+    { slug: 'hinh-su', label: 'Hình sự' },
+    { slug: 'bi-an', label: 'Bí ẩn' },
+    { slug: 'vo-thuat', label: 'Võ thuật' },
+    { slug: 'hoat-hinh', label: 'Hoạt hình' },
+    { slug: 'co-trang', label: 'Cổ trang' }
+  ];
+  const RANDOM_EXCLUDE_GENRES = [
+    { slug: 'tinh-cam', label: 'Tình cảm' },
+    { slug: 'ai', label: 'Phim AI' },
+    { slug: 'tam-ly', label: 'Tâm lý' },
+    { slug: 'chinh-kich', label: 'Chính kịch' },
+    { slug: 'tai-lieu', label: 'Tài liệu' },
+    { slug: 'phim-18', label: '18+' },
+    { slug: 'gia-dinh', label: 'Gia đình' },
+    { slug: 'hoc-duong', label: 'Học đường' },
+    { slug: 'am-nhac', label: 'Âm nhạc' },
+    { slug: 'kinh-di', label: 'Kinh dị' },
+    { slug: 'co-trang', label: 'Cổ trang' }
+  ];
+  let randomSeenSlugs = [];
+  let randomFilterState = (() => {
+    const raw = safeJsonParse(localStorage.getItem(RANDOM_FILTER_KEY) || 'null', null);
+    if (raw && typeof raw === 'object') {
+      return {
+        type: String(raw.type || ''),
+        minYear: String(raw.minYear || ''),
+        include: Array.isArray(raw.include) ? raw.include.slice() : [],
+        exclude: Array.isArray(raw.exclude) ? raw.exclude.slice() : []
+      };
+    }
+    return { type: '', minYear: '', include: [], exclude: [] };
+  })();
+
+  function saveRandomFilterState() {
+    try { localStorage.setItem(RANDOM_FILTER_KEY, JSON.stringify(randomFilterState)); } catch {}
+  }
+
+  function openRandomMovieModal() {
+    const root = document.getElementById('modalRoot');
+    if (!root) return;
+    let rolledMovie = null;
+
+    const closeModal = () => {
+      root.innerHTML = '';
+      if (typeof restoreGamepadFocusIfActive === 'function') restoreGamepadFocusIfActive();
+    };
+
+    const renderChips = () => {
+      const incBox = document.getElementById('rndIncludeChips');
+      const excBox = document.getElementById('rndExcludeChips');
+      if (incBox) {
+        incBox.innerHTML = RANDOM_INCLUDE_GENRES.map(g => {
+          const on = randomFilterState.include.includes(g.slug);
+          return `<button type="button" class="rnd-chip ${on ? 'active-inc' : ''}" data-rnd-inc="${esc(g.slug)}">${esc(g.label)}</button>`;
+        }).join('');
+        incBox.querySelectorAll('[data-rnd-inc]').forEach(btn => {
+          btn.onclick = () => {
+            const slug = btn.dataset.rndInc;
+            const i = randomFilterState.include.indexOf(slug);
+            if (i >= 0) randomFilterState.include.splice(i, 1);
+            else {
+              randomFilterState.include.push(slug);
+              randomFilterState.exclude = randomFilterState.exclude.filter(x => x !== slug);
+            }
+            randomSeenSlugs = [];
+            saveRandomFilterState();
+            renderChips();
+            roll(false);
+          };
+        });
+      }
+      if (excBox) {
+        excBox.innerHTML = RANDOM_EXCLUDE_GENRES.map(g => {
+          const on = randomFilterState.exclude.includes(g.slug);
+          return `<button type="button" class="rnd-chip ${on ? 'active-exc' : ''}" data-rnd-exc="${esc(g.slug)}">${esc(g.label)}</button>`;
+        }).join('');
+        excBox.querySelectorAll('[data-rnd-exc]').forEach(btn => {
+          btn.onclick = () => {
+            const slug = btn.dataset.rndExc;
+            const i = randomFilterState.exclude.indexOf(slug);
+            if (i >= 0) randomFilterState.exclude.splice(i, 1);
+            else {
+              randomFilterState.exclude.push(slug);
+              randomFilterState.include = randomFilterState.include.filter(x => x !== slug);
+            }
+            randomSeenSlugs = [];
+            saveRandomFilterState();
+            renderChips();
+            roll(false);
+          };
+        });
+      }
+    };
+
+    const roll = async (allowRepeat) => {
+      const previewEl = document.getElementById('rndPreviewBox');
+      const countEl = document.getElementById('rndMatchedCount');
+      const watchBtn = document.getElementById('btnRndWatch');
+      if (!previewEl) return;
+      rolledMovie = null;
+      if (watchBtn) watchBtn.disabled = true;
+      previewEl.innerHTML = '<div style="font-size:12.5px;color:var(--text-secondary)">Đang chọn phim hợp gu...</div>';
+
+      const blockedSlugs = (state.blocked || []).map(x => x.slug).filter(Boolean);
+      const skip = allowRepeat ? blockedSlugs : Array.from(new Set([...blockedSlugs, ...randomSeenSlugs]));
+      const params = new URLSearchParams();
+      if (randomFilterState.type) params.set('type', randomFilterState.type);
+      if (randomFilterState.minYear) params.set('minYear', randomFilterState.minYear);
+      if (randomFilterState.include.length) params.set('include', randomFilterState.include.join(','));
+      if (randomFilterState.exclude.length) params.set('exclude', randomFilterState.exclude.join(','));
+      if (skip.length) params.set('excludeSlugs', skip.slice(0, 80).join(','));
+      params.set('t', String(Date.now()));
+
+      try {
+        const res = await api('/api/movie/random?' + params.toString(), { cache: 'no-store' });
+        if ((!res || !res.ok || !res.movie) && randomSeenSlugs.length > 0 && !allowRepeat) {
+          randomSeenSlugs = [];
+          return roll(true);
+        }
+        if (!res || !res.ok || !res.movie) {
+          previewEl.innerHTML = `<div style="font-size:12.5px;color:#fda4af">${esc(res?.error || 'Không có phim nào khớp bộ lọc.')}</div>`;
+          if (countEl) countEl.textContent = '0 phim phù hợp';
+          return;
+        }
+        const mv = res.movie;
+        rolledMovie = mv;
+        randomSeenSlugs.push(mv.slug);
+        if (randomSeenSlugs.length > 20) randomSeenSlugs.shift();
+
+        const t = getDisplayTitles(mv);
+        const title = t.primary || mv.name || mv.slug;
+        const poster = resolveImg(mv.poster_url || mv.thumb_url) || IMG_FALLBACK_SVG;
+        const fallback = resolveImg(mv.thumb_url || mv.poster_url) || IMG_FALLBACK_SVG;
+        const meta = [mv.year, mv.quality || 'FHD', mv.lang].filter(Boolean).join(' • ');
+        const genres = Array.isArray(mv.category) ? mv.category.slice(0, 4).map(c => c?.name || '').filter(Boolean).join(' • ') : '';
+
+        previewEl.innerHTML = `
+          <img class="rnd-poster" src="${esc(poster)}" onerror="this.onerror=null;this.src='${esc(fallback)}'" alt="${esc(title)}" />
+          <div class="rnd-preview-meta">
+            <div style="font-size:15px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div>
+            ${t.secondary ? `<div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.secondary)}</div>` : ''}
+            ${meta ? `<div style="font-size:12px;font-weight:600;color:var(--accent)">${esc(meta)}</div>` : ''}
+            ${genres ? `<div style="font-size:11.5px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(genres)}</div>` : ''}
+          </div>`;
+        if (countEl) countEl.textContent = `Khớp ${res.totalMatched || 0} phim theo bộ lọc`;
+        if (watchBtn) watchBtn.disabled = false;
+      } catch (e) {
+        previewEl.innerHTML = `<div style="font-size:12.5px;color:#f87171">Lỗi kết nối máy chủ: ${esc(e.message || '')}</div>`;
+      }
+    };
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="rndBackdrop">
+        <div class="modal-card rnd-modal-card" role="dialog" aria-modal="true">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+            <div style="display:flex;align-items:center;gap:8px">
+              ${svgIcon('dice', 18)}
+              <strong style="font-size:17px">Random Phim</strong>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button type="button" class="tb-btn" id="btnRndReset">Đặt lại</button>
+              <button type="button" class="p-btn p-btn-icon" id="btnRndClose" title="Đóng (Esc)">${svgIcon('close', 14)}</button>
+            </div>
+          </div>
+          <div class="rnd-select-row">
+            <select id="rndTypeSelect" class="rnd-select">
+              ${RANDOM_FORMATS.map(o => `<option value="${esc(o.id)}" ${randomFilterState.type === o.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+            </select>
+            <select id="rndYearSelect" class="rnd-select">
+              ${RANDOM_MIN_YEARS.map(o => `<option value="${esc(o.id)}" ${randomFilterState.minYear === o.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="rnd-section-label">Muốn xem</div>
+          <div class="rnd-chips" id="rndIncludeChips"></div>
+          <div class="rnd-section-label">Loại trừ (né phim không hợp gu)</div>
+          <div class="rnd-chips" id="rndExcludeChips"></div>
+          <div class="rnd-preview" id="rndPreviewBox"></div>
+          <div class="rnd-actions">
+            <span id="rndMatchedCount" style="font-size:11.5px;color:var(--text-secondary)"></span>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="tb-btn" id="btnRndRoll" style="padding:8px 13px;border-radius:10px">
+                ${svgIcon('dice', 14)}
+                <span>Random khác</span>
+              </button>
+              <button type="button" class="btn-accent" id="btnRndWatch" disabled style="padding:8px 15px;border-radius:10px">
+                ${svgIcon('play', 14)}
+                <span>Xem ngay</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    document.getElementById('rndBackdrop').onclick = (e) => {
+      if (e.target && e.target.id === 'rndBackdrop') closeModal();
+    };
+    document.getElementById('btnRndClose').onclick = closeModal;
+    document.getElementById('btnRndReset').onclick = () => {
+      randomFilterState = { type: '', minYear: '', include: [], exclude: [] };
+      randomSeenSlugs = [];
+      saveRandomFilterState();
+      document.getElementById('rndTypeSelect').value = '';
+      document.getElementById('rndYearSelect').value = '';
+      renderChips();
+      roll(false);
+    };
+    document.getElementById('rndTypeSelect').onchange = (e) => {
+      randomFilterState.type = e.target.value;
+      randomSeenSlugs = [];
+      saveRandomFilterState();
+      roll(false);
+    };
+    document.getElementById('rndYearSelect').onchange = (e) => {
+      randomFilterState.minYear = e.target.value;
+      randomSeenSlugs = [];
+      saveRandomFilterState();
+      roll(false);
+    };
+    document.getElementById('btnRndRoll').onclick = () => roll(false);
+    document.getElementById('btnRndWatch').onclick = () => {
+      if (!rolledMovie || !rolledMovie.slug) return;
+      const targetSlug = rolledMovie.slug;
+      closeModal();
+      openDetail(targetSlug);
+    };
+
+    renderChips();
+    roll(false);
   }
 
   function movieCardHtml(m) {
@@ -5601,6 +5854,8 @@ async function confirmSecretMode() {
     btn.onclick = () => switchTab(btn.dataset.tab);
   });
 
+  const btnRndEl = document.getElementById('btnRandomMovie');
+  if (btnRndEl) btnRndEl.onclick = openRandomMovieModal;
   document.getElementById('btnFullscreen').onclick = () => windowOp('fullscreen');
   document.getElementById('btnAccount').onclick = openAuthModal;
   document.getElementById('sidebarUserCard').onclick = openAuthModal;
