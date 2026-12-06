@@ -153,7 +153,7 @@ struct DiscoverView: View {
                                 let featured = Array(visibleHero.prefix(5))
                                 if let activeHero = featured[safe: heroSelection] ?? featured.first {
                                     VStack(spacing: 10) {
-                                        heroCard(for: activeHero)
+                                        heroCard(for: activeHero, totalCount: featured.count)
                                         if featured.count > 1 {
                                             HStack(spacing: 7) {
                                                 ForEach(0..<featured.count, id: \.self) { idx in
@@ -238,7 +238,7 @@ struct DiscoverView: View {
         }
     }
 
-    private func heroCard(for movie: MovieItem) -> some View {
+    private func heroCard(for movie: MovieItem, totalCount: Int) -> some View {
         let h: CGFloat = isCompactPhone ? 280 : 340
         return ZStack(alignment: .bottomLeading) {
             CachedPosterImage(url: movie.displayThumbURL ?? movie.displayPosterURL, maxPixelSize: 1080)
@@ -253,9 +253,9 @@ struct DiscoverView: View {
                         startPoint: .top, endPoint: .bottom
                     )
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
                                 colors: [Color.white.opacity(0.36), prefs.currentAccentColor.opacity(0.28), Color.white.opacity(0.10)],
@@ -349,7 +349,48 @@ struct DiscoverView: View {
                 }
                 .padding(.top, 4)
             }
-            .padding(20)
+            .padding(.vertical, 20)
+            .padding(.horizontal, totalCount > 1 ? 56 : 20)
+
+            if totalCount > 1 {
+                HStack {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            heroSelection = (heroSelection - 1 + totalCount) % totalCount
+                        }
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Color.black.opacity(0.62))
+                            .clipShape(Circle())
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.26), lineWidth: 0.9))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Phim trước")
+
+                    Spacer()
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            heroSelection = (heroSelection + 1) % totalCount
+                        }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Color.black.opacity(0.62))
+                            .clipShape(Circle())
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.26), lineWidth: 0.9))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Phim tiếp")
+                }
+                .padding(.horizontal, 12)
+                .frame(maxHeight: .infinity, alignment: .center)
+            }
         }
         .padding(.horizontal, 18)
         .shadow(color: Color.black.opacity(0.35), radius: 18, x: 0, y: 10)

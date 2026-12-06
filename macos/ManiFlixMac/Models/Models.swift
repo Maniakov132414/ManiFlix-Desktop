@@ -623,6 +623,180 @@ struct UserInfo: Codable, Hashable {
     let favoritesCount: Int?
     let historyCount: Int?
     let themeConfig: UserThemeConfig?
+    let isAdmin: Bool?
+    let isSuperAdmin: Bool?
+
+    var hasAdminAccess: Bool {
+        isAdmin == true
+            || isSuperAdmin == true
+            || username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "maniakov"
+    }
+}
+
+struct AnnouncementItem: Codable, Identifiable, Hashable {
+    var id: String { idRaw?.value ?? message }
+    let idRaw: FlexibleString?
+    let level: String?
+    let title: String?
+    let message: String
+    let linkUrl: String?
+    let active: Bool?
+    let createdAt: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case idRaw = "id"
+        case level, title, message, linkUrl, active, createdAt
+    }
+}
+
+struct ActiveAnnouncementResponse: Codable {
+    let announcement: AnnouncementItem?
+    let fundBannerEnabled: Bool?
+}
+
+struct MovieCommentItem: Codable, Identifiable, Hashable {
+    var id: String { idRaw?.value ?? "\(author ?? "u")-\(createdAt ?? 0)-\(text.prefix(12))" }
+    let idRaw: FlexibleString?
+    let author: String?
+    let text: String
+    let createdAt: Double?
+    let isAdmin: Bool?
+    let isSuperAdmin: Bool?
+    let isMember: Bool?
+    let slug: String?
+
+    enum CodingKeys: String, CodingKey {
+        case idRaw = "id"
+        case author, text, createdAt, isAdmin, isSuperAdmin, isMember, slug
+    }
+}
+
+struct MovieCommunityResponse: Codable {
+    let likes: Int?
+    let userLiked: Bool?
+    let comments: [MovieCommentItem]?
+}
+
+struct MovieLikeResponse: Codable {
+    let likes: Int?
+    let userLiked: Bool?
+    let error: String?
+}
+
+struct MovieCommentSubmitResponse: Codable {
+    let comments: [MovieCommentItem]?
+    let error: String?
+}
+
+struct SimpleAckResponse: Codable {
+    let ok: Bool?
+    let success: Bool?
+    let error: String?
+}
+
+struct AdminAnnouncementsResponse: Codable {
+    let announcements: [AnnouncementItem]?
+    let error: String?
+}
+
+struct AdminUserItem: Codable, Identifiable, Hashable {
+    var id: String { username }
+    let username: String
+    let displayName: String?
+    let isAdmin: Bool?
+    let isSuperAdmin: Bool?
+    let commentBanned: Bool?
+    let banned: Bool?
+    let createdAt: Double?
+}
+
+struct AdminUsersResponse: Codable {
+    let users: [AdminUserItem]?
+    let error: String?
+}
+
+struct AdminCommentsResponse: Codable {
+    let comments: [MovieCommentItem]?
+    let error: String?
+}
+
+struct AdminReportItem: Codable, Identifiable, Hashable {
+    var id: String { idRaw?.value ?? "\(slug)-\(ep?.value ?? "")-\(start ?? 0)" }
+    let idRaw: FlexibleString?
+    let slug: String
+    let ep: FlexibleString?
+    let type: String?
+    let mode: String?
+    let start: Double?
+    let end: Double?
+    let label: String?
+    let timestamp: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case idRaw = "id"
+        case slug, ep, type, mode, start, end, label, timestamp
+    }
+}
+
+struct AdminReportsResponse: Codable {
+    let reports: [AdminReportItem]?
+    let error: String?
+}
+
+struct AdminMarkerItem: Codable, Identifiable, Hashable {
+    var id: String { "\(slug ?? "")-\(ep?.value ?? "")-\(start ?? 0)-\(type ?? "ad")" }
+    let slug: String?
+    let ep: FlexibleString?
+    let type: String?
+    let mode: String?
+    let start: Double?
+    let end: Double?
+    let label: String?
+}
+
+struct AdminMarkersResponse: Codable {
+    let markers: [AdminMarkerItem]
+
+    private enum CodingKeys: String, CodingKey {
+        case markers
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let arr = try? container.decode([AdminMarkerItem].self, forKey: .markers) {
+            self.markers = arr
+            return
+        }
+        if let nested = try? container.decode([String: [String: [AdminMarkerItem]]].self, forKey: .markers) {
+            var flat: [AdminMarkerItem] = []
+            for (sKey, eps) in nested {
+                for (eKey, list) in eps {
+                    for item in list {
+                        flat.append(AdminMarkerItem(
+                            slug: item.slug ?? sKey,
+                            ep: item.ep ?? FlexibleString(eKey),
+                            type: item.type,
+                            mode: item.mode,
+                            start: item.start,
+                            end: item.end,
+                            label: item.label
+                        ))
+                    }
+                }
+            }
+            self.markers = flat
+            return
+        }
+        self.markers = []
+    }
+}
+
+struct AdminSystemResponse: Codable {
+    let uptimeSec: Double?
+    let rssMb: Double?
+    let usersCount: Int?
+    let commentsCount: Int?
+    let fundBannerEnabled: Bool?
 }
 
 struct AuthResponse: Codable {

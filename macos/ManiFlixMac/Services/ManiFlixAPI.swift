@@ -115,7 +115,7 @@ final class ManiFlixAPI {
             || path.hasPrefix("/api/search") {
             return 60
         }
-        if path.hasPrefix("/api/movie/")
+        if (path.hasPrefix("/api/movie/") && !path.hasSuffix("/community"))
             || path.hasPrefix("/api/franchise")
             || path.hasPrefix("/api/ads/") {
             return 90
@@ -159,7 +159,7 @@ final class ManiFlixAPI {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("ManiFlix-macOS/3.1.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("ManiFlix-macOS/3.2.0", forHTTPHeaderField: "User-Agent")
 
         if let token = token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -314,6 +314,122 @@ final class ManiFlixAPI {
 
     func fetchNetStats() async throws -> NetStatsResponse {
         try await request(path: "/api/net-stats")
+    }
+
+    func fetchActiveAnnouncement() async throws -> ActiveAnnouncementResponse {
+        try await request(path: "/api/announcements/active")
+    }
+
+    func fetchMovieCommunity(slug: String, token: String?) async throws -> MovieCommunityResponse {
+        let encoded = slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug
+        return try await request(path: "/api/movie/\(encoded)/community", token: token)
+    }
+
+    func toggleMovieLike(slug: String, token: String?) async throws -> MovieLikeResponse {
+        let encoded = slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug
+        return try await request(path: "/api/movie/\(encoded)/like", method: "POST", body: [:], token: token)
+    }
+
+    func postMovieComment(slug: String, text: String, authorName: String, token: String?) async throws -> MovieCommentSubmitResponse {
+        let encoded = slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug
+        return try await request(
+            path: "/api/movie/\(encoded)/comment",
+            method: "POST",
+            body: ["text": text, "authorName": authorName],
+            token: token
+        )
+    }
+
+    // MARK: - Admin Endpoints
+
+    func fetchAdminAnnouncements(token: String) async throws -> AdminAnnouncementsResponse {
+        try await request(path: "/api/admin/announcements", token: token)
+    }
+
+    func createAdminAnnouncement(token: String, level: String, title: String, message: String, linkUrl: String) async throws -> SimpleAckResponse {
+        try await request(
+            path: "/api/admin/announcements",
+            method: "POST",
+            body: ["level": level, "title": title, "message": message, "linkUrl": linkUrl],
+            token: token
+        )
+    }
+
+    func toggleAdminAnnouncement(token: String, id: String) async throws -> SimpleAckResponse {
+        try await request(path: "/api/admin/announcements/toggle", method: "POST", body: ["id": id], token: token)
+    }
+
+    func deleteAdminAnnouncement(token: String, id: String) async throws -> SimpleAckResponse {
+        let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
+        return try await request(path: "/api/admin/announcements/\(encoded)", method: "DELETE", token: token)
+    }
+
+    func fetchAdminUsers(token: String) async throws -> AdminUsersResponse {
+        try await request(path: "/api/admin/users", token: token)
+    }
+
+    func setAdminUserRole(token: String, username: String, isAdmin: Bool) async throws -> SimpleAckResponse {
+        try await request(path: "/api/admin/users/role", method: "POST", body: ["username": username, "isAdmin": isAdmin], token: token)
+    }
+
+    func setAdminUserStatus(token: String, username: String, commentBanned: Bool? = nil, banned: Bool? = nil) async throws -> SimpleAckResponse {
+        var body: [String: Any] = ["username": username]
+        if let cb = commentBanned { body["commentBanned"] = cb }
+        if let bn = banned { body["banned"] = bn }
+        return try await request(path: "/api/admin/users/status", method: "POST", body: body, token: token)
+    }
+
+    func fetchAdminComments(token: String) async throws -> AdminCommentsResponse {
+        try await request(path: "/api/admin/comments", token: token)
+    }
+
+    func deleteAdminComment(token: String, slug: String, id: String) async throws -> SimpleAckResponse {
+        try await request(path: "/api/admin/comments", method: "DELETE", body: ["slug": slug, "id": id], token: token)
+    }
+
+    func fetchAdminReports(token: String) async throws -> AdminReportsResponse {
+        try await request(path: "/api/admin/reports", token: token)
+    }
+
+    func actOnAdminReport(token: String, id: String, action: String, overrideType: String? = nil, overrideMode: String? = nil) async throws -> SimpleAckResponse {
+        var body: [String: Any] = ["id": id, "action": action]
+        if let ot = overrideType, !ot.isEmpty { body["overrideType"] = ot }
+        if let om = overrideMode, !om.isEmpty { body["overrideMode"] = om }
+        return try await request(path: "/api/admin/reports/action", method: "POST", body: body, token: token)
+    }
+
+    func fetchAdminMarkers(token: String) async throws -> AdminMarkersResponse {
+        try await request(path: "/api/admin/markers", token: token)
+    }
+
+    func createAdminMarker(token: String, slug: String, ep: String, type: String, start: Double, end: Double, label: String) async throws -> SimpleAckResponse {
+        try await request(
+            path: "/api/admin/markers",
+            method: "POST",
+            body: ["slug": slug, "ep": ep, "type": type, "start": start, "end": end, "label": label],
+            token: token
+        )
+    }
+
+    func deleteAdminMarker(token: String, slug: String, ep: String, start: Double) async throws -> SimpleAckResponse {
+        try await request(
+            path: "/api/admin/markers",
+            method: "DELETE",
+            body: ["slug": slug, "ep": ep, "start": start],
+            token: token
+        )
+    }
+
+    func fetchAdminSystem(token: String) async throws -> AdminSystemResponse {
+        try await request(path: "/api/admin/system", token: token)
+    }
+
+    func setFundBanner(token: String, enabled: Bool) async throws -> SimpleAckResponse {
+        try await request(path: "/api/admin/fund-banner", method: "POST", body: ["enabled": enabled], token: token)
+    }
+
+    func clearAdminCache(token: String) async throws -> SimpleAckResponse {
+        try await request(path: "/api/admin/cache/clear", method: "POST", body: [:], token: token)
     }
 
     func measureWarmPingJitter() async throws -> SpeedtestPingResult {

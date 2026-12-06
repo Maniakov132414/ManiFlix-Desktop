@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use wry::http::{header, Method, Request, Response, StatusCode};
 
 const REMOTE_BASE: &str = "https://phim.maniakov.bond";
-const DESKTOP_USER_AGENT: &str = "ManiFlixDesktop-Rust/3.1.0";
+const DESKTOP_USER_AGENT: &str = "ManiFlixDesktop-Rust/3.2.0";
 const MAX_CACHE_BYTES: usize = 48 * 1024 * 1024;
 const MAX_ENTRY_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CACHE_ENTRIES: usize = 512;
@@ -105,7 +105,7 @@ fn cache_ttl_for_path(path: &str) -> Option<Duration> {
     {
         return Some(Duration::from_secs(60));
     }
-    if path.starts_with("/api/movie/")
+    if (path.starts_with("/api/movie/") && !path.ends_with("/community"))
         || path.starts_with("/api/franchise")
         || path.starts_with("/api/ads/")
     {
@@ -203,7 +203,11 @@ pub fn proxy_api_request(req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     }
 
     let body = req.body();
-    let result = if method == "POST" || method == "PUT" || method == "PATCH" {
+    let result = if method == "POST"
+        || method == "PUT"
+        || method == "PATCH"
+        || (method == "DELETE" && !body.is_empty())
+    {
         ureq_req.send_bytes(body)
     } else {
         ureq_req.call()

@@ -37,9 +37,11 @@ final class AppState: ObservableObject {
     @Published var isPlayerPresented = false
     @Published var isPhoneMode = false
     @Published var globalBannerMessage: String?
+    @Published var activeAnnouncement: AnnouncementItem?
 
     private let blockedKey = "prefs.blockedMovies.v1"
     private let localHistoryKey = "prefs.localHistory.v1"
+    private let dismissedNoticeKey = "mf_dismissed_notice_id"
 
     private init() {
         self.authToken = UserDefaults.standard.string(forKey: "auth.token") ?? ""
@@ -54,6 +56,29 @@ final class AppState: ObservableObject {
     }
 
     var isLoggedIn: Bool { !authToken.isEmpty && currentUser != nil }
+    var isAdmin: Bool { currentUser?.hasAdminAccess == true }
+
+    func checkActiveAnnouncement(forceShow: Bool = false) async {
+        do {
+            let res = try await ManiFlixAPI.shared.fetchActiveAnnouncement()
+            guard let ann = res.announcement, !ann.message.isEmpty else {
+                self.activeAnnouncement = nil
+                return
+            }
+            if !forceShow {
+                let dismissed = UserDefaults.standard.string(forKey: dismissedNoticeKey)
+                if dismissed == ann.id { return }
+            }
+            self.activeAnnouncement = ann
+        } catch {}
+    }
+
+    func dismissActiveAnnouncement() {
+        if let ann = activeAnnouncement {
+            UserDefaults.standard.set(ann.id, forKey: dismissedNoticeKey)
+        }
+        activeAnnouncement = nil
+    }
 
     func bootstrapSession() async {
         guard !authToken.isEmpty else { return }

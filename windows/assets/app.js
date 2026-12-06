@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = '3.1.0';
-  const APP_BUILD = 310;
+  const APP_VERSION = '3.2.0';
+  const APP_BUILD = 320;
 
   const THEME_PRESETS = [
     {
@@ -153,7 +153,13 @@
       list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
       refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
       subtitles: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="18" y2="15"/><line x1="6" y1="11" x2="14" y2="11"/>',
-      gamepad: '<rect x="2" y="6" width="20" height="12" rx="5"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15" cy="11" r="1" fill="currentColor"/><circle cx="17" cy="13" r="1" fill="currentColor"/>'
+      gamepad: '<rect x="2" y="6" width="20" height="12" rx="5"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15" cy="11" r="1" fill="currentColor"/><circle cx="17" cy="13" r="1" fill="currentColor"/>',
+      thumbsUp: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
+      message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+      send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+      trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+      external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>'
     };
     return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0">${paths[name] || ''}</svg>`;
   }
@@ -177,6 +183,22 @@
     detailData: null,
     detailFranchise: [],
     detailRelated: [],
+    detailCommunity: { likes: 0, userLiked: false, comments: [] },
+    detailCommentText: '',
+    detailCommentAuthor: '',
+    detailCommunityBusy: false,
+    announcement: null,
+    admin: {
+      subTab: 'notify',
+      loading: false,
+      error: '',
+      announcements: [],
+      users: [],
+      comments: [],
+      reports: [],
+      markers: [],
+      system: null
+    },
     selectedServerIdx: 0,
     franchiseExpanded: true,
     epFilter: '',
@@ -551,6 +573,86 @@
     return 0;
   }
 
+  function isAdminUser(user) {
+    if (!user || typeof user !== 'object') return false;
+    return Boolean(user.isAdmin === true || user.isSuperAdmin === true || String(user.username || '').trim().toLowerCase() === 'maniakov');
+  }
+
+  function formatTimeAgo(timestamp) {
+    if (!timestamp) return 'vừa xong';
+    const ms = timestamp > 1e12 ? timestamp : timestamp * 1000;
+    const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (diff < 60) return 'vừa xong';
+    if (diff < 3600) return `${Math.floor(diff / 60)} phút trước`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`;
+    return `${Math.floor(diff / 86400)} ngày trước`;
+  }
+
+  function renderAnnouncementToast() {
+    const el = document.getElementById('announcementToast');
+    if (!el) return;
+    const ann = state.announcement;
+    if (!ann || !ann.id || !ann.message) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      return;
+    }
+    const lvl = String(ann.level || 'info').toLowerCase();
+    const clr = lvl === 'warn' ? '#f59e0b' : (lvl === 'important' ? '#e5482e' : (lvl === 'maintenance' ? '#a855f7' : '#3b82f6'));
+    el.style.setProperty('--ann-color', clr);
+    const title = ann.title ? String(ann.title).trim() : 'THÔNG BÁO';
+    const link = ann.linkUrl && /^https?:\/\//i.test(String(ann.linkUrl).trim()) ? String(ann.linkUrl).trim() : '';
+    el.innerHTML = `
+      <span class="ann-badge">!</span>
+      <div class="ann-body">
+        <div class="ann-title">${esc(title)}</div>
+        <div class="ann-msg">${esc(ann.message)}</div>
+        ${link ? `<button type="button" class="ann-link" id="btnAnnOpenLink"><span>Xem chi tiết</span>${svgIcon('external', 11)}</button>` : ''}
+      </div>
+      <button type="button" class="ann-close" id="btnAnnDismiss" aria-label="Đóng thông báo" title="Đóng">✕</button>
+    `;
+    el.classList.remove('hidden');
+
+    const closeBtn = document.getElementById('btnAnnDismiss');
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        try { localStorage.setItem('mf_dismissed_notice_id', String(ann.id)); } catch {}
+        state.announcement = null;
+        renderAnnouncementToast();
+      };
+    }
+    const linkBtn = document.getElementById('btnAnnOpenLink');
+    if (linkBtn && link) {
+      linkBtn.onclick = () => {
+        if (link.startsWith('https://github.com/Maniakov132414/') || link.startsWith('https://phim.maniakov.bond/')) {
+          api(`/__desktop/open-url?url=${encodeURIComponent(link)}`).catch(() => {});
+        } else {
+          window.open(link, '_blank', 'noopener');
+        }
+      };
+    }
+  }
+
+  async function checkActiveAnnouncement(forceShow = false) {
+    try {
+      const res = await fetch('/api/announcements/active', { cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const data = await res.json();
+      const ann = data && data.announcement;
+      if (!ann || !ann.id || !ann.message) {
+        state.announcement = null;
+        renderAnnouncementToast();
+        return;
+      }
+      if (!forceShow) {
+        const dismissed = localStorage.getItem('mf_dismissed_notice_id');
+        if (dismissed && dismissed === String(ann.id)) return;
+      }
+      state.announcement = ann;
+      renderAnnouncementToast();
+    } catch {}
+  }
+
   async function bootstrapAuth() {
     if (!state.token) return;
     try {
@@ -562,9 +664,11 @@
       await refreshLibrary();
     } catch {
       state.token = '';
+      state.user = null;
       localStorage.removeItem('mf.token');
     }
     updateAccountUI();
+    render();
   }
 
   async function refreshLibrary() {
@@ -591,6 +695,15 @@
     } else {
       btn.innerHTML = `${svgIcon('user', 13)}<span>Đăng nhập</span>`;
       card.innerHTML = `<div class="su-title">Chưa đăng nhập</div><div class="su-sub">Bấm để đăng nhập / đăng ký</div>`;
+    }
+    const adm = isAdminUser(state.user);
+    document.querySelectorAll('.nav-item[data-tab="admin"], .bnav-item[data-tab="admin"]').forEach(el => {
+      el.hidden = !adm;
+      el.style.display = adm ? '' : 'none';
+    });
+    if (!adm) {
+      if (state.tab === 'admin') state.tab = 'discover';
+      if (state.settingsSubPage === 'admin') state.settingsSubPage = 'main';
     }
   }
 
@@ -1043,8 +1156,10 @@
       <div class="hero-card" id="heroCard">
         <img class="hero-bg" id="heroBgImg" decoding="async" src="${esc(bg)}" data-fallback="${esc(bgFb)}" alt="" />
         <div class="hero-grad"></div>
-        <button class="hero-nav hero-prev" id="btnHeroPrev" title="Phim trước">${svgIcon('chevLeft', 18)}</button>
-        <button class="hero-nav hero-next" id="btnHeroNext" title="Phim tiếp">${svgIcon('chevRight', 18)}</button>
+        ${featured.length > 1 ? `
+          <button class="hero-nav hero-prev" id="btnHeroPrev" title="Phim trước" aria-label="Phim trước">${svgIcon('chevLeft', 18)}</button>
+          <button class="hero-nav hero-next" id="btnHeroNext" title="Phim tiếp" aria-label="Phim tiếp">${svgIcon('chevRight', 18)}</button>
+        ` : ''}
         <div class="hero-body">
           <span class="hero-tag" id="heroTag">${tr('PHIM MỚI', 'NEW')} / ${esc(hero.quality || 'HD')} / ${esc(formatSubBadge(hero))}</span>
           <h2 class="hero-title" id="heroTitle">${esc(ht.primary || hero.name)}</h2>
@@ -1220,11 +1335,30 @@
     return html;
   }
 
+  async function loadMovieCommunity(slug) {
+    if (!slug) return;
+    try {
+      const data = await api(`/api/movie/${encodeURIComponent(slug)}/community`, { cache: 'no-store' });
+      if (state.detailSlug === slug) {
+        state.detailCommunity = {
+          likes: Number(data?.likes) || 0,
+          userLiked: Boolean(data?.userLiked),
+          comments: Array.isArray(data?.comments) ? data.comments : []
+        };
+        render();
+      }
+    } catch {}
+  }
+
   async function openDetail(slug) {
     state.detailSlug = slug;
     state.detailData = null;
     state.detailFranchise = [];
     state.detailRelated = [];
+    state.detailCommunity = { likes: 0, userLiked: false, comments: [] };
+    state.detailCommentText = '';
+    state.detailCommentAuthor = '';
+    state.detailCommunityBusy = false;
     state.selectedServerIdx = 0;
     state.epFilter = '';
     render();
@@ -1242,6 +1376,7 @@
         baseTitleRomaji: cleanFranchiseTitle(fr.baseTitleRomaji || res.movie?.romaji_name || '')
       };
       if (res.movie) setAmbientUrl(resolveImg(res.movie.poster_url || res.movie.thumb_url));
+      loadMovieCommunity(slug);
       const gSlug = res.movie?.category?.[0]?.slug;
       if (gSlug) {
         api(`/api/the-loai?slug=${encodeURIComponent(gSlug)}&page=1`).then(r => {
@@ -1311,6 +1446,7 @@
         ${detailSubParts.length ? `<div class="detail-origin">${esc(detailSubParts.join(' / '))}</div>` : ''}
         <div class="detail-actions">
           <button class="btn-accent" id="btnDetailPlay">${svgIcon('play', 14)}<span>${hist ? 'Xem tiếp: ' + esc(hist.episodeName || 'Tập 1') : 'Phát'}</span></button>
+          <button class="btn-glass detail-like-btn ${state.detailCommunity.userLiked ? 'active' : ''}" id="btnDetailLike" style="color:var(--text-primary)">${svgIcon('thumbsUp', 14)}<span id="detailLikeCount">${state.detailCommunity.likes || 0}</span></button>
           <button class="btn-glass" id="btnDetailFav" style="color:var(--text-primary)">${svgIcon('bookmark', 14)}<span>${isFavorite(m.slug) ? 'Đã lưu' : 'Lưu'}</span></button>
           <button class="btn-glass" id="btnDetailBlock" style="color:var(--text-primary)">${svgIcon('eyeOff', 14)}<span>Ẩn</span></button>
         </div>
@@ -1362,6 +1498,52 @@
         </div>`;
     }
 
+    const comments = Array.isArray(state.detailCommunity.comments) ? state.detailCommunity.comments : [];
+    const commentsHtml = `
+      <div class="glass-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="display:inline-flex;align-items:center;gap:7px;font-weight:700">
+            ${svgIcon('message', 15)}
+            <span>Bình luận</span>
+            <span class="win-pill">${comments.length}</span>
+          </div>
+          <span style="font-size:11.5px;color:var(--text-secondary)">${state.user ? esc(state.user.displayName || state.user.username) : 'Khách vô danh'}</span>
+        </div>
+        <div class="comment-form-card">
+          ${state.user ? '' : `<input id="commentAuthorInput" class="comment-input" placeholder="Tên của bạn (tùy chọn)..." value="${esc(state.detailCommentAuthor)}" />`}
+          <textarea id="commentTextInput" class="comment-textarea" placeholder="Chia sẻ cảm nghĩ của bạn về bộ phim này...">${esc(state.detailCommentText)}</textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span style="font-size:11px;color:var(--text-secondary)">Bình luận lịch sự, không spoil nhé!</span>
+            <button type="button" class="btn-accent" id="btnSubmitComment" style="padding:7px 14px;font-size:12px" ${state.detailCommunityBusy ? 'disabled' : ''}>${svgIcon('send', 13)}<span>${state.detailCommunityBusy ? 'Đang gửi...' : 'Gửi'}</span></button>
+          </div>
+        </div>
+        <div class="comments-list">
+          ${comments.length === 0
+            ? `<div style="text-align:center;padding:18px 8px;font-size:12.5px;color:var(--text-secondary)">Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ nhé!</div>`
+            : comments.map(c => {
+                const author = String(c.author || 'Khán giả');
+                const initial = author.trim().charAt(0).toUpperCase() || '?';
+                const isAdm = Boolean(c.isAdmin || c.isSuperAdmin);
+                const roleCls = isAdm ? 'admin' : (c.isMember ? 'member' : '');
+                const roleText = isAdm ? 'Admin' : (c.isMember ? 'Thành viên' : 'Khán giả');
+                return `
+                  <div class="comment-item">
+                    <div class="comment-avatar">${esc(initial)}</div>
+                    <div style="flex:1;min-width:0">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                          <strong style="font-size:12.5px">${esc(author)}</strong>
+                          <span class="comment-role-badge ${roleCls}">${roleText}</span>
+                        </div>
+                        <span style="font-size:11px;color:var(--text-secondary);flex-shrink:0">${esc(formatTimeAgo(c.createdAt))}</span>
+                      </div>
+                      <div style="font-size:12.5px;line-height:1.48;color:var(--text-primary);word-break:break-word">${esc(c.text)}</div>
+                    </div>
+                  </div>`;
+              }).join('')}
+        </div>
+      </div>`;
+
     const activeEpIdx = hist ? hist.episodeIndex : -1;
     const rightCol = `
       <div>
@@ -1378,6 +1560,7 @@
             ${buildEpisodeButtonsHtml(m.slug, srv.server_data, activeEpIdx)}
           </div>
         </div>
+        ${commentsHtml}
         ${state.detailRelated.length ? railSectionHtml('Có thể bạn cũng thích', state.detailRelated.map(movieCardHtml).join(''), 'railRelated') : ''}
       </div>`;
 
@@ -1607,8 +1790,13 @@ async function confirmSecretMode() {
   function renderSettings() {
     if (state.settingsSubPage === 'theme') return renderThemeSubPage();
     if (state.settingsSubPage === 'monitor') return renderMonitorSubPage();
+    if (state.settingsSubPage === 'admin') {
+      if (isAdminUser(state.user)) return renderAdminPanel(true);
+      state.settingsSubPage = 'main';
+    }
 
     const pal = resolvedPalette();
+    const isAdmin = isAdminUser(state.user);
     return `
       <div class="settings-wrap">
         <div class="settings-section">
@@ -1665,6 +1853,14 @@ async function confirmSecretMode() {
               </div>
               <span style="color:var(--accent);display:inline-flex">${svgIcon('chevRight', 16)}</span>
             </div>
+            ${isAdmin ? `
+            <div class="s-row clickable" data-subpage="admin">
+              <div>
+                <div style="font-weight:700;display:inline-flex;align-items:center;gap:6px">${svgIcon('shield', 15)}<span>Quản trị hệ thống (Admin)</span></div>
+                <div class="s-sub">Thông báo, người dùng, bình luận, QC & hệ thống</div>
+              </div>
+              <span style="color:var(--accent);display:inline-flex">${svgIcon('chevRight', 16)}</span>
+            </div>` : ''}
           </div>
         </div>
 
@@ -1711,6 +1907,254 @@ async function confirmSecretMode() {
             <div class="s-row clickable" id="btnResetPrefs"><span style="color:#ff453a;font-weight:600">${tr('Đặt lại mặc định', 'Reset to Defaults')}</span></div>
           </div>
         </div>
+      </div>`;
+  }
+
+  function normalizeAdminMarkers(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    const out = [];
+    if (typeof raw === 'object') {
+      for (const [sKey, eps] of Object.entries(raw)) {
+        if (eps && typeof eps === 'object') {
+          for (const [eKey, mList] of Object.entries(eps)) {
+            if (Array.isArray(mList)) {
+              for (const m of mList) out.push(Object.assign({}, m, { slug: m.slug || sKey, ep: m.ep || eKey }));
+            }
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  async function loadAdminSection(subKey) {
+    if (!isAdminUser(state.user)) return;
+    const key = subKey || state.admin.subTab || 'notify';
+    state.admin.subTab = key;
+    state.admin.loading = true;
+    state.admin.error = '';
+    if (state.tab === 'admin' || (state.tab === 'settings' && state.settingsSubPage === 'admin')) {
+      render();
+    }
+    try {
+      if (key === 'notify') {
+        const d = await api('/api/admin/announcements', { cache: 'no-store' });
+        state.admin.announcements = Array.isArray(d?.announcements) ? d.announcements : [];
+      } else if (key === 'users') {
+        const d = await api('/api/admin/users', { cache: 'no-store' });
+        state.admin.users = Array.isArray(d?.users) ? d.users : [];
+      } else if (key === 'comments') {
+        const d = await api('/api/admin/comments', { cache: 'no-store' });
+        state.admin.comments = Array.isArray(d?.comments) ? d.comments : [];
+      } else if (key === 'ads') {
+        const [rep, mk] = await Promise.all([
+          api('/api/admin/reports', { cache: 'no-store' }).catch(() => ({ reports: [] })),
+          api('/api/admin/markers', { cache: 'no-store' }).catch(() => ({ markers: [] }))
+        ]);
+        state.admin.reports = Array.isArray(rep?.reports) ? rep.reports : [];
+        state.admin.markers = normalizeAdminMarkers(mk?.markers);
+      } else if (key === 'system') {
+        state.admin.system = await api('/api/admin/system', { cache: 'no-store' });
+      }
+    } catch (e) {
+      state.admin.error = e.message || 'Không thể tải dữ liệu quản trị';
+    } finally {
+      state.admin.loading = false;
+      if (state.tab === 'admin' || (state.tab === 'settings' && state.settingsSubPage === 'admin')) {
+        render();
+      }
+    }
+  }
+
+  function renderAdminPanel(showBackBtn = false) {
+    if (!isAdminUser(state.user)) {
+      return `<div class="glass-box">Bạn không có quyền truy cập khu vực này.</div>`;
+    }
+    const sub = state.admin.subTab || 'notify';
+    const subTabs = [
+      ['notify', 'Thông báo'],
+      ['users', 'Người dùng'],
+      ['comments', 'Bình luận'],
+      ['ads', 'QC & Mốc cắt'],
+      ['system', 'Hệ thống']
+    ];
+    let bodyHtml = '';
+    if (state.admin.loading) {
+      bodyHtml = `<div class="admin-card" style="text-align:center;color:var(--text-secondary)">Đang tải dữ liệu...</div>`;
+    } else if (state.admin.error) {
+      bodyHtml = `<div class="admin-card" style="color:#ff453a">${esc(state.admin.error)} <button class="admin-btn" id="btnAdminRetry" style="margin-left:8px">Thử lại</button></div>`;
+    } else if (sub === 'notify') {
+      const list = state.admin.announcements || [];
+      bodyHtml = `
+        <div class="admin-card" style="display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:13px;font-weight:800">Đăng thông báo toàn hệ thống</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <select id="admNotifLevel" class="admin-input">
+              <option value="info">Thông tin (Xanh dương)</option>
+              <option value="important">Quan trọng (Đỏ cam)</option>
+              <option value="warn">Cảnh báo (Vàng cam)</option>
+              <option value="maintenance">Bảo trì (Tím)</option>
+            </select>
+            <input id="admNotifTitle" class="admin-input" placeholder="Tiêu đề ngắn (tùy chọn)" />
+          </div>
+          <textarea id="admNotifMsg" class="admin-input" rows="2" placeholder="Nhập nội dung thông báo gửi tới Web & App..."></textarea>
+          <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:8px">
+            <input id="admNotifLink" class="admin-input" placeholder="Link đính kèm (tùy chọn)" />
+            <button type="button" id="btnAdmSendNotif" class="admin-btn primary">Phát thông báo</button>
+          </div>
+        </div>
+        ${list.length === 0
+          ? `<div class="admin-card" style="text-align:center;color:var(--text-secondary)">Chưa có thông báo nào.</div>`
+          : list.map(a => `
+            <div class="admin-row">
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+                  <span class="admin-badge ${a.active ? 'ok' : ''}">${a.active ? 'ĐANG BẬT' : 'ĐÃ TẮT'}</span>
+                  <span style="font-size:11px;color:var(--text-secondary);text-transform:uppercase">${esc(a.level || 'info')}</span>
+                </div>
+                <div style="word-break:break-word">${a.title ? `<strong>${esc(a.title)}:</strong> ` : ''}${esc(a.message)}</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-shrink:0">
+                <button type="button" class="admin-btn" data-adm-tog="${esc(a.id)}">${a.active ? 'Tắt' : 'Bật'}</button>
+                <button type="button" class="admin-btn danger" data-adm-del="${esc(a.id)}">Xóa</button>
+              </div>
+            </div>`).join('')}`;
+    } else if (sub === 'users') {
+      const users = state.admin.users || [];
+      bodyHtml = users.length === 0
+        ? `<div class="admin-card" style="text-align:center;color:var(--text-secondary)">Chưa có tài khoản nào.</div>`
+        : users.map(u => `
+          <div class="admin-row">
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <strong>${esc(u.displayName || u.username)}</strong>
+                <span style="color:var(--text-secondary);font-size:11.5px">@${esc(u.username)}</span>
+                ${u.isSuperAdmin ? `<span class="admin-badge super">SUPER ADMIN</span>` : (u.isAdmin ? `<span class="admin-badge warn">ADMIN</span>` : '')}
+                ${u.commentBanned ? `<span class="admin-badge danger">Khóa BL</span>` : ''}
+                ${u.banned ? `<span class="admin-badge danger">Khóa TK</span>` : ''}
+              </div>
+            </div>
+            ${u.isSuperAdmin ? `<span style="font-size:11.5px;color:var(--text-secondary)">Cố định</span>` : `
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="admin-btn" data-adm-urole="${esc(u.username)}" data-val="${u.isAdmin ? '0' : '1'}">${u.isAdmin ? 'Hạ quyền' : 'Cấp Admin'}</button>
+              <button type="button" class="admin-btn" data-adm-umute="${esc(u.username)}" data-val="${u.commentBanned ? '0' : '1'}">${u.commentBanned ? 'Mở BL' : 'Khóa BL'}</button>
+              <button type="button" class="admin-btn danger" data-adm-uban="${esc(u.username)}" data-val="${u.banned ? '0' : '1'}">${u.banned ? 'Mở TK' : 'Khóa TK'}</button>
+            </div>`}
+          </div>`).join('');
+    } else if (sub === 'comments') {
+      const list = state.admin.comments || [];
+      bodyHtml = list.length === 0
+        ? `<div class="admin-card" style="text-align:center;color:var(--text-secondary)">Chưa có bình luận nào.</div>`
+        : list.map(c => `
+          <div class="admin-row">
+            <div style="flex:1;min-width:0">
+              <div style="font-size:11.5px;color:var(--text-secondary);margin-bottom:3px"><strong style="color:var(--text-primary)">${esc(c.author || 'Khán giả')}</strong> • ${esc(c.slug)}</div>
+              <div style="word-break:break-word">${esc(c.text)}</div>
+            </div>
+            <button type="button" class="admin-btn danger" data-adm-delcmt="${esc(c.id)}" data-adm-delslug="${esc(c.slug)}">Xóa</button>
+          </div>`).join('');
+    } else if (sub === 'ads') {
+      const reports = state.admin.reports || [];
+      const markers = state.admin.markers || [];
+      bodyHtml = `
+        <div class="admin-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div>
+              <div style="font-size:13px;font-weight:800">Báo cáo QC chờ duyệt (${reports.length})</div>
+              <div style="font-size:11px;color:var(--text-secondary)">Duyệt hoặc từ chối mốc cắt do người dùng gửi</div>
+            </div>
+          </div>
+          ${reports.length === 0
+            ? `<div style="font-size:12px;color:var(--text-secondary);padding:6px 0">Không có báo cáo QC nào đang chờ duyệt.</div>`
+            : reports.map(r => {
+                const rType = r.type || 'ad';
+                const rMode = r.mode || (rType === 'ad' ? 'cut' : (rType === 'credit' ? 'mark' : 'skip'));
+                return `
+                  <div class="admin-row">
+                    <div style="flex:1;min-width:0">
+                      <div style="font-weight:700">${esc(r.slug)} • Tập ${esc(r.ep)}</div>
+                      <div style="font-size:11.5px;color:var(--text-secondary)">${formatTime(Number(r.start) || 0)} – ${formatTime(Number(r.end) || 0)} (${esc(r.label || 'QC')})</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <select id="admRepType_${esc(r.id)}" style="font-size:11px">
+                        <option value="ad" ${rType === 'ad' ? 'selected' : ''}>Quảng cáo</option>
+                        <option value="intro" ${rType === 'intro' ? 'selected' : ''}>Intro</option>
+                        <option value="outro" ${rType === 'outro' ? 'selected' : ''}>Outro</option>
+                        <option value="credit" ${rType === 'credit' ? 'selected' : ''}>Credit</option>
+                        <option value="recap" ${rType === 'recap' ? 'selected' : ''}>Recap</option>
+                      </select>
+                      <select id="admRepMode_${esc(r.id)}" style="font-size:11px">
+                        <option value="cut" ${rMode === 'cut' ? 'selected' : ''}>Cắt bỏ</option>
+                        <option value="skip" ${rMode === 'skip' ? 'selected' : ''}>Skip</option>
+                        <option value="mark" ${rMode === 'mark' ? 'selected' : ''}>Đánh dấu</option>
+                      </select>
+                      <button type="button" class="admin-btn primary" data-adm-repact="approve" data-adm-repid="${esc(r.id)}">Duyệt</button>
+                      <button type="button" class="admin-btn danger" data-adm-repact="reject" data-adm-repid="${esc(r.id)}">Từ chối</button>
+                    </div>
+                  </div>`;
+              }).join('')}
+        </div>
+        <div class="admin-card">
+          <div style="font-size:13px;font-weight:800;margin-bottom:8px">Thêm Mốc Cắt QC / Intro</div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px">
+            <input id="admMkSlug" class="admin-input" placeholder="Slug phim (vd: dao-hai-tac)" />
+            <input id="admMkEp" class="admin-input" placeholder="Tập (vd: 1)" />
+            <select id="admMkType" class="admin-input">
+              <option value="ad">Quảng cáo (Ad)</option>
+              <option value="intro">Mở đầu (Intro)</option>
+              <option value="outro">Kết thúc (Outro)</option>
+            </select>
+            <input id="admMkLabel" class="admin-input" placeholder="Nhãn hiển thị" />
+            <input id="admMkStart" type="number" step="0.1" class="admin-input" placeholder="Bắt đầu (giây)" />
+            <input id="admMkEnd" type="number" step="0.1" class="admin-input" placeholder="Kết thúc (giây)" />
+          </div>
+          <button type="button" id="btnAdmAddMarker" class="admin-btn primary" style="width:100%">Thêm mốc thời gian</button>
+        </div>
+        <div class="admin-card">
+          <div style="font-size:13px;font-weight:800;margin-bottom:8px">Mốc Ad & Intro đã lưu (${markers.length})</div>
+          ${markers.length === 0
+            ? `<div style="font-size:12px;color:var(--text-secondary)">Chưa có marker nào.</div>`
+            : markers.slice(0, 60).map(m => `
+              <div class="admin-row">
+                <div style="flex:1;min-width:0">
+                  <strong>${esc(m.slug)}</strong> <span style="color:var(--text-secondary)">(Tập ${esc(m.ep)})</span>
+                  <span class="admin-badge ${m.type === 'intro' ? 'ok' : 'warn'}" style="margin:0 6px">${esc(m.type || 'ad')}</span>
+                  <span>${formatTime(Number(m.start) || 0)} – ${formatTime(Number(m.end) || 0)}</span>
+                  ${m.label ? `<span style="color:var(--text-secondary);margin-left:6px">(${esc(m.label)})</span>` : ''}
+                </div>
+                <button type="button" class="admin-btn danger" data-adm-delmk-slug="${esc(m.slug)}" data-adm-delmk-ep="${esc(m.ep)}" data-adm-delmk-start="${esc(m.start)}">Xóa</button>
+              </div>`).join('')}
+        </div>`;
+    } else {
+      const sys = state.admin.system || {};
+      const fundOn = sys.fundBannerEnabled !== false;
+      bodyHtml = `
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-lbl">Uptime Server</div><div class="kpi-val">${Math.floor((sys.uptimeSec || 0) / 60)} phút</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">RAM Server</div><div class="kpi-val">${sys.rssMb || 0} MB</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">Thành viên</div><div class="kpi-val">${sys.usersCount || 0}</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">Bình luận</div><div class="kpi-val">${sys.commentsCount || 0}</div></div>
+        </div>
+        <div class="admin-card" style="display:flex;flex-wrap:wrap;gap:10px">
+          <button type="button" id="btnAdmFundToggle" class="admin-btn" style="flex:1" data-fund-next="${fundOn ? '0' : '1'}">Banner Góp quỹ: ${fundOn ? 'BẬT' : 'TẮT'}</button>
+          <button type="button" id="btnAdmClearCache" class="admin-btn primary" style="flex:1">Xóa Cache Phim Ngay</button>
+        </div>`;
+    }
+
+    return `
+      <div class="admin-wrap">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:10px">
+            ${showBackBtn ? `<button class="detail-back" style="margin:0" data-subpage="main">${svgIcon('back', 14)}<span>Cài đặt</span></button>` : ''}
+            <h3 style="margin:0;display:inline-flex;align-items:center;gap:8px">${svgIcon('shield', 18)}<span>Quản trị hệ thống</span></h3>
+          </div>
+          <button type="button" id="btnAdmRefresh" class="admin-btn">${svgIcon('refresh', 13)}<span>Làm mới</span></button>
+        </div>
+        <div class="admin-subtabs">
+          ${subTabs.map(([k, lbl]) => `<button type="button" class="admin-subbtn ${sub === k ? 'active' : ''}" data-adm-sub="${k}">${esc(lbl)}</button>`).join('')}
+        </div>
+        ${bodyHtml}
       </div>`;
   }
 
@@ -3909,11 +4353,15 @@ async function confirmSecretMode() {
   }
 
   function render() {
+    const adm = isAdminUser(state.user);
     document.querySelectorAll('.nav-item, .bnav-item').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === state.tab);
       if (btn.dataset.tab === 'secret') {
         btn.hidden = !secretEnabled;
         btn.style.display = secretEnabled ? '' : 'none';
+      } else if (btn.dataset.tab === 'admin') {
+        btn.hidden = !adm;
+        btn.style.display = adm ? '' : 'none';
       }
     });
 
@@ -3928,6 +4376,8 @@ async function confirmSecretMode() {
       mc.innerHTML = renderLibrary();
     } else if (state.tab === 'secret') {
       mc.innerHTML = renderSecretCatalog();
+    } else if (state.tab === 'admin' && adm) {
+      mc.innerHTML = renderAdminPanel(false);
     } else if (state.tab === 'monitor') {
       mc.innerHTML = renderMonitorSubPage(false);
     } else {
@@ -4044,6 +4494,58 @@ async function confirmSecretMode() {
         dFav.innerHTML = `${svgIcon('bookmark', 14)}<span>${isFavorite(m.slug) ? 'Đã lưu' : 'Lưu'}</span>`;
       } catch {}
     };
+    const dLike = document.getElementById('btnDetailLike');
+    if (dLike && state.detailData?.movie) {
+      dLike.onclick = async () => {
+        const slug = state.detailData.movie.slug;
+        try {
+          const r = await api(`/api/movie/${encodeURIComponent(slug)}/like`, { method: 'POST' });
+          state.detailCommunity.likes = Number(r?.likes) || 0;
+          state.detailCommunity.userLiked = Boolean(r?.userLiked);
+          dLike.classList.toggle('active', state.detailCommunity.userLiked);
+          const cntEl = document.getElementById('detailLikeCount');
+          if (cntEl) cntEl.textContent = String(state.detailCommunity.likes);
+        } catch {
+          toast('Không thể cập nhật lượt thích');
+        }
+      };
+    }
+    const cAuthor = document.getElementById('commentAuthorInput');
+    if (cAuthor) cAuthor.oninput = (e) => { state.detailCommentAuthor = e.target.value; };
+    const cText = document.getElementById('commentTextInput');
+    if (cText) cText.oninput = (e) => { state.detailCommentText = e.target.value; };
+    const cSubmit = document.getElementById('btnSubmitComment');
+    if (cSubmit && state.detailData?.movie) {
+      cSubmit.onclick = async () => {
+        if (state.detailCommunityBusy) return;
+        const slug = state.detailData.movie.slug;
+        const text = (document.getElementById('commentTextInput')?.value || state.detailCommentText || '').trim();
+        const authorName = state.user
+          ? (state.user.displayName || state.user.username)
+          : (document.getElementById('commentAuthorInput')?.value || state.detailCommentAuthor || '').trim();
+        if (!text) { toast('Vui lòng nhập nội dung bình luận!'); return; }
+        state.detailCommunityBusy = true;
+        render();
+        try {
+          const r = await api(`/api/movie/${encodeURIComponent(slug)}/comment`, {
+            method: 'POST',
+            json: { text, authorName }
+          });
+          if (Array.isArray(r?.comments)) {
+            state.detailCommunity.comments = r.comments;
+            state.detailCommentText = '';
+            toast('Đã gửi bình luận!');
+          } else if (r?.error) {
+            toast(r.error);
+          }
+        } catch (e) {
+          toast('Lỗi gửi bình luận: ' + e.message);
+        } finally {
+          state.detailCommunityBusy = false;
+          render();
+        }
+      };
+    }
     const dBlock = document.getElementById('btnDetailBlock');
     if (dBlock) dBlock.onclick = () => {
       const m = state.detailData.movie;
@@ -4100,9 +4602,164 @@ async function confirmSecretMode() {
       el.onclick = () => {
         state.settingsSubPage = el.dataset.subpage;
         if (state.settingsSubPage === 'monitor') startMonitorLoop(); else stopMonitorLoop();
+        if (state.settingsSubPage === 'admin') {
+          loadAdminSection(state.admin.subTab);
+          return;
+        }
         render();
       };
     });
+
+    // Admin Panel bindings
+    mc.querySelectorAll('[data-adm-sub]').forEach(btn => {
+      btn.onclick = () => loadAdminSection(btn.dataset.admSub);
+    });
+    const btnAdmRefresh = document.getElementById('btnAdmRefresh');
+    if (btnAdmRefresh) btnAdmRefresh.onclick = () => loadAdminSection(state.admin.subTab);
+    const btnAdmRetry = document.getElementById('btnAdminRetry');
+    if (btnAdmRetry) btnAdmRetry.onclick = () => loadAdminSection(state.admin.subTab);
+
+    const btnAdmSendNotif = document.getElementById('btnAdmSendNotif');
+    if (btnAdmSendNotif) {
+      btnAdmSendNotif.onclick = async () => {
+        const msg = (document.getElementById('admNotifMsg')?.value || '').trim();
+        if (!msg) { toast('Vui lòng nhập nội dung thông báo'); return; }
+        try {
+          await api('/api/admin/announcements', {
+            method: 'POST',
+            json: {
+              level: document.getElementById('admNotifLevel')?.value || 'info',
+              title: (document.getElementById('admNotifTitle')?.value || '').trim(),
+              message: msg,
+              linkUrl: (document.getElementById('admNotifLink')?.value || '').trim()
+            }
+          });
+          try { localStorage.removeItem('mf_dismissed_notice_id'); } catch {}
+          checkActiveAnnouncement(true);
+          toast('Đã phát thông báo!');
+          loadAdminSection('notify');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    }
+    mc.querySelectorAll('[data-adm-tog]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          await api('/api/admin/announcements/toggle', { method: 'POST', json: { id: btn.dataset.admTog } });
+          loadAdminSection('notify');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    });
+    mc.querySelectorAll('[data-adm-del]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          await api(`/api/admin/announcements/${encodeURIComponent(btn.dataset.admDel)}`, { method: 'DELETE' });
+          loadAdminSection('notify');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    });
+
+    mc.querySelectorAll('[data-adm-urole]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          await api('/api/admin/users/role', { method: 'POST', json: { username: btn.dataset.admUrole, isAdmin: btn.dataset.val === '1' } });
+          loadAdminSection('users');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    });
+    mc.querySelectorAll('[data-adm-umute]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          await api('/api/admin/users/status', { method: 'POST', json: { username: btn.dataset.admUmute, commentBanned: btn.dataset.val === '1' } });
+          loadAdminSection('users');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    });
+    mc.querySelectorAll('[data-adm-uban]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          await api('/api/admin/users/status', { method: 'POST', json: { username: btn.dataset.admUban, banned: btn.dataset.val === '1' } });
+          loadAdminSection('users');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    });
+
+    mc.querySelectorAll('[data-adm-delcmt]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          await api('/api/admin/comments', { method: 'DELETE', json: { slug: btn.dataset.admDelslug, id: btn.dataset.admDelcmt } });
+          loadAdminSection('comments');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    });
+
+    mc.querySelectorAll('[data-adm-repact]').forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.dataset.admRepid;
+        const action = btn.dataset.admRepact;
+        const overrideType = document.getElementById(`admRepType_${id}`)?.value;
+        const overrideMode = document.getElementById(`admRepMode_${id}`)?.value;
+        try {
+          await api('/api/admin/reports/action', { method: 'POST', json: { id, action, overrideType, overrideMode } });
+          toast(action === 'approve' ? 'Đã duyệt mốc cắt QC!' : 'Đã từ chối báo cáo');
+          loadAdminSection('ads');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    });
+    const btnAddMk = document.getElementById('btnAdmAddMarker');
+    if (btnAddMk) {
+      btnAddMk.onclick = async () => {
+        const slug = (document.getElementById('admMkSlug')?.value || '').trim();
+        const ep = (document.getElementById('admMkEp')?.value || '').trim();
+        const type = document.getElementById('admMkType')?.value || 'ad';
+        const label = (document.getElementById('admMkLabel')?.value || '').trim();
+        const start = parseFloat(document.getElementById('admMkStart')?.value || '');
+        const end = parseFloat(document.getElementById('admMkEnd')?.value || '');
+        if (!slug || !ep || !Number.isFinite(start) || !Number.isFinite(end)) {
+          toast('Vui lòng điền đủ Slug, Tập, Bắt đầu, Kết thúc');
+          return;
+        }
+        try {
+          await api('/api/admin/markers', { method: 'POST', json: { slug, ep, type, start, end, label } });
+          toast('Đã thêm mốc thời gian!');
+          loadAdminSection('ads');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    }
+    mc.querySelectorAll('[data-adm-delmk-slug]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          await api('/api/admin/markers', {
+            method: 'DELETE',
+            json: {
+              slug: btn.dataset.admDelmkSlug,
+              ep: btn.dataset.admDelmkEp,
+              start: parseFloat(btn.dataset.admDelmkStart)
+            }
+          });
+          toast('Đã xóa mốc thời gian!');
+          loadAdminSection('ads');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    });
+
+    const btnFund = document.getElementById('btnAdmFundToggle');
+    if (btnFund) {
+      btnFund.onclick = async () => {
+        try {
+          await api('/api/admin/fund-banner', { method: 'POST', json: { enabled: btnFund.dataset.fundNext === '1' } });
+          loadAdminSection('system');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    }
+    const btnClrCache = document.getElementById('btnAdmClearCache');
+    if (btnClrCache) {
+      btnClrCache.onclick = async () => {
+        try {
+          await api('/api/admin/cache/clear', { method: 'POST', json: {} });
+          toast('Đã xóa cache phim trên máy chủ!');
+        } catch (e) { toast('Lỗi: ' + e.message); }
+      };
+    }
 
     const bindChk = (id, key, onChange) => {
       const el = document.getElementById(id);
@@ -4213,6 +4870,7 @@ async function confirmSecretMode() {
   function sidebarTabs() {
     const tabs = ['discover', 'search', 'library', 'monitor'];
     if (secretEnabled) tabs.push('secret');
+    if (isAdminUser(state.user)) tabs.push('admin');
     return [...tabs, 'settings'];
   }
 
@@ -4228,6 +4886,7 @@ async function confirmSecretMode() {
       stopMonitorLoop();
     }
     render();
+    if (nextTab === 'admin') loadAdminSection(state.admin.subTab);
     if (nextTab === "secret" && !secretItems) loadSecretCatalog();
   }
 
@@ -4783,8 +5442,10 @@ async function confirmSecretMode() {
 
   applyTheme();
   syncDesktopChrome();
+  updateAccountUI();
   bootstrapAuth();
   loadDiscover();
+  checkActiveAnnouncement(false);
   resetHeroAutoTimer();
   setTimeout(() => checkDesktopForUpdates(false), 600);
   if (!state.prefs.langOnboarded) {

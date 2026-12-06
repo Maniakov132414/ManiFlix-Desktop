@@ -6,6 +6,7 @@ enum MacTab: String, CaseIterable, Identifiable {
     case search = "Tìm kiếm"
     case library = "Tủ phim"
     case secret = "Bí mật"
+    case admin = "Admin"
     case settings = "Cài đặt"
 
     var id: String { rawValue }
@@ -15,6 +16,7 @@ enum MacTab: String, CaseIterable, Identifiable {
         case .search: return "magnifyingglass"
         case .library: return "bookmark"
         case .secret: return "lock"
+        case .admin: return "shield.lefthalf.filled"
         case .settings: return "gearshape"
         }
     }
@@ -34,7 +36,8 @@ struct ManiFlixMacApp: App {
                 .task {
                     async let sessionTask: Void = appState.bootstrapSession()
                     async let updateTask: Void = updateManager.checkForUpdates(manual: false)
-                    _ = await (sessionTask, updateTask)
+                    async let annTask: Void = appState.checkActiveAnnouncement()
+                    _ = await (sessionTask, updateTask, annTask)
                 }
                 .sheet(isPresented: $appState.showAuthSheet) { AuthSheetView() }
                 .sheet(isPresented: $updateManager.showUpdateSheet) { UpdatePromptView() }
@@ -74,7 +77,7 @@ struct MacRootShell: View {
                     }
                 } else {
                     NavigationSplitView {
-                        List(MacTab.allCases.filter { $0 != .secret || appState.secretMode }, selection: $selectedTab) { tab in
+                        List(MacTab.allCases.filter { ($0 != .secret || appState.secretMode) && ($0 != .admin || appState.isAdmin) }, selection: $selectedTab) { tab in
                             Label(tab.rawValue, systemImage: tab.icon)
                                 .tag(tab)
                         }
@@ -128,8 +131,25 @@ struct MacRootShell: View {
                 }
                 .allowsHitTesting(false)
             }
+
+            if let ann = appState.activeAnnouncement {
+                VStack {
+                    HStack {
+                        Spacer()
+                        announcementToastView(ann)
+                    }
+                    Spacer()
+                }
+                .padding(.top, 12)
+                .padding(.trailing, 16)
+            }
         }
         .readContainerWidth($windowWidth)
+        .onChange(of: appState.isAdmin) { _, isAdm in
+            if !isAdm && selectedTab == .admin {
+                selectedTab = .discover
+            }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .automatic) {
                 Button {
@@ -148,14 +168,96 @@ struct MacRootShell: View {
         case .search: CatalogSearchView()
         case .library: LibraryView()
         case .secret: SecretCatalogView()
+        case .admin: AdminPanelView()
         case .settings: SettingsView()
         }
+    }
+
+    @ViewBuilder
+    private func announcementToastView(_ ann: AnnouncementItem) -> some View {
+        let levelColor: Color = {
+            switch (ann.level ?? "info").lowercased() {
+            case "warn": return .orange
+            case "important": return Color(hex: "#e5482e")
+            case "maintenance": return .purple
+            default: return Color(hex: "#3b82f6")
+            }
+        }()
+
+        HStack(alignment: .top, spacing: 10) {
+            Text("!")
+                .font(.caption.weight(.black))
+                .foregroundColor(.white)
+                .frame(width: 24, height: 24)
+                .background(levelColor)
+                .clipShape(Circle())
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text((ann.title?.isEmpty == false ? ann.title! : "THÔNG BÁO"))
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(ManiFlixTheme.primaryText(colorScheme))
+                Text(ann.message)
+                    .font(.caption)
+                    .foregroundColor(ManiFlixTheme.secondaryText(colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let rawLink = ann.linkUrl?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !rawLink.isEmpty,
+                   let url = URL(string: rawLink),
+                   (url.scheme == "https" || url.scheme == "http") {
+                    Button {
+                        NSWorkspace.shared.open(url)
+                    } label: {
+                        Label("Xem chi tiết", systemImage: "arrow.up.right.square")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(prefs.currentAccentColor)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ManiFlixTheme.cardFill(colorScheme)))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 3)
+                }
+            }
+
+            Button {
+                appState.dismissActiveAnnouncement()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(ManiFlixTheme.primaryText(colorScheme))
+                    .frame(width: 24, height: 24)
+                    .background(ManiFlixTheme.cardFill(colorScheme))
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Đóng thông báo")
+        }
+        .padding(12)
+        .frame(maxWidth: 350, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(ManiFlixTheme.surface(colorScheme).opacity(0.95))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.ultraThinMaterial))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(levelColor.opacity(0.85), lineWidth: 1.1)
+        )
+        .shadow(color: Color.black.opacity(0.38), radius: 16, x: 0, y: 8)
+    }
+
+    private var phoneCapsuleTabs: [MacTab] {
+        var list: [MacTab] = [.discover, .library]
+        if appState.secretMode { list.append(.secret) }
+        if appState.isAdmin { list.append(.admin) }
+        list.append(.settings)
+        return list
     }
 
     private var phoneFloatingCapsuleBar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 4) {
-                ForEach(appState.secretMode ? [MacTab.discover, .library, .secret, .settings] : [MacTab.discover, .library, .settings]) { tab in
+                ForEach(phoneCapsuleTabs) { tab in
                     let active = selectedTab == tab
                     Button { selectedTab = tab } label: {
                         VStack(spacing: 2) {

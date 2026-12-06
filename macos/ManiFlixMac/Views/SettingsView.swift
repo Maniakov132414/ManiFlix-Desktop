@@ -91,6 +91,15 @@ struct SettingsView: View {
                         Text("Apple Silicon / Speedtest").font(.caption).foregroundColor(.secondary)
                     }
                 }
+                if appState.isAdmin {
+                    NavigationLink(destination: AdminPanelView()) {
+                        HStack {
+                            Label("Quản trị hệ thống (Admin)", systemImage: "shield.lefthalf.filled")
+                            Spacer()
+                            Text("Thông báo, Người dùng, QC").font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                }
             }
 
             Section("Âm thanh (Spatial Audio)") {
