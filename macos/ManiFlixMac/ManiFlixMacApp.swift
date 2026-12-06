@@ -236,7 +236,7 @@ struct MacRootShell: View {
         .frame(maxWidth: 350, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(ManiFlixTheme.surface(colorScheme).opacity(0.95))
+                .fill(ManiFlixTheme.surface(scheme: colorScheme).opacity(0.95))
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.ultraThinMaterial))
         )
         .overlay(
