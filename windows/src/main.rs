@@ -3,6 +3,7 @@
 mod proxy;
 mod telemetry;
 
+use std::io::Read;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
@@ -33,9 +34,112 @@ const APP_START_URL: &str = "http://maniflix.localhost/";
 #[cfg(not(windows))]
 const APP_START_URL: &str = "maniflix://localhost/";
 
+const REMOTE_BASE: &str = "https://phim.maniakov.bond";
+const SEASONAL_THEME_URL: &str = "https://phim.maniakov.bond/api/theme/seasonal";
+const MAX_SEASONAL_ICON_BYTES: usize = 8 * 1024 * 1024;
+
 #[derive(Debug)]
 enum UserEvent {
     WindowOp(String, mpsc::Sender<WindowTelemetry>),
+    SetWindowIcon {
+        rgba: Vec<u8>,
+        width: u32,
+        height: u32,
+    },
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SeasonalThemeMeta {
+    #[serde(default)]
+    custom_icon_url: String,
+    #[serde(default)]
+    icon_url: String,
+}
+
+fn resolve_seasonal_icon_url(meta: &SeasonalThemeMeta) -> Option<String> {
+    let custom = meta.custom_icon_url.trim();
+    let fallback = meta.icon_url.trim();
+    let raw = if !custom.is_empty() { custom } else { fallback };
+    if raw.is_empty() {
+        return None;
+    }
+    if raw.starts_with("https://") || raw.starts_with("http://") {
+        Some(raw.to_string())
+    } else if raw.starts_with('/') {
+        Some(format!("{}{}", REMOTE_BASE, raw))
+    } else {
+        Some(format!("{}/{}", REMOTE_BASE, raw))
+    }
+}
+
+fn spawn_seasonal_icon_fetcher(proxy: tao::event_loop::EventLoopProxy<UserEvent>) {
+    std::thread::spawn(move || {
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(5))
+            .timeout_read(Duration::from_secs(8))
+            .build();
+
+        let ua = concat!("ManiFlixDesktop-Rust/", env!("CARGO_PKG_VERSION"));
+        let Ok(resp) = agent
+            .get(SEASONAL_THEME_URL)
+            .set("User-Agent", ua)
+            .set("Accept", "application/json")
+            .call()
+        else {
+            return;
+        };
+
+        if !(200..300).contains(&resp.status()) {
+            return;
+        }
+
+        let Ok(meta) = resp.into_json::<SeasonalThemeMeta>() else {
+            return;
+        };
+        let Some(icon_url) = resolve_seasonal_icon_url(&meta) else {
+            return;
+        };
+
+        let Ok(img_resp) = agent.get(&icon_url).set("User-Agent", ua).call() else {
+            return;
+        };
+        if !(200..300).contains(&img_resp.status()) {
+            return;
+        }
+
+        let mut reader = img_resp
+            .into_reader()
+            .take((MAX_SEASONAL_ICON_BYTES + 1) as u64);
+        let mut bytes = Vec::new();
+        if reader.read_to_end(&mut bytes).is_err()
+            || bytes.is_empty()
+            || bytes.len() > MAX_SEASONAL_ICON_BYTES
+        {
+            return;
+        }
+
+        let Ok(mut dyn_img) = image::load_from_memory(&bytes) else {
+            return;
+        };
+        if dyn_img.width() == 0 || dyn_img.height() == 0 {
+            return;
+        }
+        if dyn_img.width() > 256 || dyn_img.height() > 256 {
+            dyn_img = dyn_img.resize(256, 256, image::imageops::FilterType::Lanczos3);
+        }
+        let rgba_img = dyn_img.to_rgba8();
+        let (width, height) = rgba_img.dimensions();
+        if width == 0 || height == 0 {
+            return;
+        }
+        let rgba = rgba_img.into_raw();
+        let _ = proxy.send_event(UserEvent::SetWindowIcon {
+            rgba,
+            width,
+            height,
+        });
+    });
 }
 
 #[cfg(target_os = "windows")]
@@ -308,7 +412,7 @@ fn handle_custom_protocol(
                 "arch": std::env::consts::ARCH,
                 "pkgFormat": detect_pkg_format(),
                 "version": env!("CARGO_PKG_VERSION"),
-                "build": 322u32,
+                "build": 330u32,
             });
             let body = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
             json_response(StatusCode::OK, body)
@@ -385,6 +489,8 @@ fn main() {
     let window = win_builder
         .build(&event_loop)
         .expect("Failed to create ManiFlix window");
+
+    spawn_seasonal_icon_fetcher(proxy.clone());
 
     let mut initial_tel = snapshot_window_telemetry(&window);
     if start_fullscreen && !initial_tel.fullscreen {
@@ -498,6 +604,15 @@ fn main() {
                     ));
                 }
                 let _ = reply.send(snap);
+            }
+            Event::UserEvent(UserEvent::SetWindowIcon {
+                rgba,
+                width,
+                height,
+            }) => {
+                if let Ok(icon) = tao::window::Icon::from_rgba(rgba, width, height) {
+                    window.set_window_icon(Some(icon));
+                }
             }
             _ => {}
         }

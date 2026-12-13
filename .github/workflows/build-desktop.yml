@@ -204,7 +204,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 3.2.2
+          Version: 3.3.0
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +271,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v3.2.2
+    name: Publish GitHub Release v3.3.0
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -289,15 +289,15 @@ jobs:
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Publish Release v3.2.2
+      - name: Publish Release v3.3.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.2.2
-          name: ManiFlix Desktop v3.2.2
+          tag_name: v3.3.0
+          name: ManiFlix Desktop v3.3.0
           body: |
-            ## ManiFlix Desktop v3.2.2 (Build 322 — Windows, macOS, Linux & Steam Deck)
-            - Bổ sung tính năng **Random Phim** kèm bộ lọc định dạng, năm phát hành, thể loại muốn xem và danh sách loại trừ (né Tình cảm, Phim AI, v.v.) đồng bộ trên Windows, macOS và Linux/Steam Deck.
-            - Tự động bỏ qua các phim đã ẩn và ghi nhớ kết quả vừa chọn để hạn chế lặp lại.
+            ## ManiFlix Desktop v3.3.0 (Build 330 — Windows, macOS, Linux & Steam Deck)
+            - Làm mới biểu tượng ứng dụng mặc định phong cách **3D Studio** sắc nét đa độ phân giải trên Windows, macOS, Linux & Steam Deck.
+            - Tự động cập nhật icon ứng dụng theo mùa lễ hội và sự kiện trực tiếp khi khởi chạy (đồng bộ từ máy chủ ManiFlix).
             - **Bản cài đặt**: `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
           files: |
             release-assets/ManiFlix.exe

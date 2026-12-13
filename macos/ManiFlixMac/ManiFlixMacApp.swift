@@ -41,7 +41,8 @@ struct ManiFlixMacApp: App {
                     async let sessionTask: Void = appState.bootstrapSession()
                     async let updateTask: Void = updateManager.checkForUpdates(manual: false)
                     async let annTask: Void = appState.checkActiveAnnouncement()
-                    _ = await (sessionTask, updateTask, annTask)
+                    async let iconTask: Void = appState.refreshSeasonalAppIcon()
+                    _ = await (sessionTask, updateTask, annTask, iconTask)
                 }
                 .sheet(isPresented: $appState.showAuthSheet) { AuthSheetView() }
                 .sheet(isPresented: $updateManager.showUpdateSheet) { UpdatePromptView() }

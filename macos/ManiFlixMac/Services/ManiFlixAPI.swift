@@ -184,7 +184,7 @@ final class ManiFlixAPI {
             req.cachePolicy = .reloadIgnoringLocalCacheData
         }
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("ManiFlixMac/3.2.2", forHTTPHeaderField: "User-Agent")
+        req.setValue("ManiFlixMac/3.3.0", forHTTPHeaderField: "User-Agent")
 
         if let token = token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -364,6 +364,57 @@ final class ManiFlixAPI {
         try await request(path: "/api/announcements/active")
     }
 
+    func fetchSeasonalAppIconData() async -> Data? {
+        struct SeasonalThemeMeta: Decodable {
+            let customIconUrl: String?
+            let iconUrl: String?
+        }
+
+        guard let metaURL = URL(string: "\(baseURL)/api/theme/seasonal") else { return nil }
+        var metaReq = URLRequest(url: metaURL)
+        metaReq.cachePolicy = .reloadIgnoringLocalCacheData
+        metaReq.timeoutInterval = 8
+        metaReq.setValue("application/json", forHTTPHeaderField: "Accept")
+        metaReq.setValue("ManiFlixMac/3.3.0", forHTTPHeaderField: "User-Agent")
+
+        do {
+            let (metaData, metaResp) = try await session.data(for: metaReq)
+            guard let http = metaResp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                return nil
+            }
+            let meta = try decoder.decode(SeasonalThemeMeta.self, from: metaData)
+            let custom = meta.customIconUrl?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let fallback = meta.iconUrl?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let raw = !custom.isEmpty ? custom : fallback
+            guard !raw.isEmpty else { return nil }
+
+            let resolvedString: String
+            if raw.hasPrefix("https://") || raw.hasPrefix("http://") {
+                resolvedString = raw
+            } else if raw.hasPrefix("/") {
+                resolvedString = "\(baseURL)\(raw)"
+            } else {
+                resolvedString = "\(baseURL)/\(raw)"
+            }
+            guard let iconURL = URL(string: resolvedString) else { return nil }
+
+            var iconReq = URLRequest(url: iconURL)
+            iconReq.timeoutInterval = 10
+            iconReq.setValue("ManiFlixMac/3.3.0", forHTTPHeaderField: "User-Agent")
+
+            let (imgData, imgResp) = try await session.data(for: iconReq)
+            guard let imgHTTP = imgResp as? HTTPURLResponse,
+                  (200..<300).contains(imgHTTP.statusCode),
+                  !imgData.isEmpty,
+                  imgData.count <= 8 * 1024 * 1024 else {
+                return nil
+            }
+            return imgData
+        } catch {
+            return nil
+        }
+    }
+
     func fetchMovieCommunity(slug: String, token: String?) async throws -> MovieCommunityResponse {
         let encoded = slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug
         return try await request(path: "/api/movie/\(encoded)/community", token: token)
@@ -496,7 +547,7 @@ final class ManiFlixAPI {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-            req.setValue("ManiFlixMac/3.2.2", forHTTPHeaderField: "User-Agent")
+            req.setValue("ManiFlixMac/3.3.0", forHTTPHeaderField: "User-Agent")
             let t0 = CFAbsoluteTimeGetCurrent()
             let (_, response) = try await session.data(for: req)
             let ms = max(1.0, (CFAbsoluteTimeGetCurrent() - t0) * 1000.0)
@@ -556,7 +607,7 @@ final class ManiFlixAPI {
                     var req = URLRequest(url: url)
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-                    req.setValue("ManiFlixMac/3.2.2", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlixMac/3.3.0", forHTTPHeaderField: "User-Agent")
                     let (asyncBytes, response) = try await session.bytes(for: req)
                     guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                         throw APIError.badStatus((response as? HTTPURLResponse)?.statusCode ?? 0, "Download probe error")
@@ -620,7 +671,7 @@ final class ManiFlixAPI {
                     req.httpMethod = "POST"
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                    req.setValue("ManiFlixMac/3.2.2", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlixMac/3.3.0", forHTTPHeaderField: "User-Agent")
                     let start = CFAbsoluteTimeGetCurrent()
                     let (_, response) = try await session.upload(for: req, from: payload)
                     let end = CFAbsoluteTimeGetCurrent()

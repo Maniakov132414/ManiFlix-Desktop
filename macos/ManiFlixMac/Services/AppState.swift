@@ -80,6 +80,15 @@ final class AppState: ObservableObject {
         activeAnnouncement = nil
     }
 
+    func refreshSeasonalAppIcon() async {
+        guard let data = await ManiFlixAPI.shared.fetchSeasonalAppIconData(),
+              let nsImage = NSImage(data: data),
+              nsImage.isValid else {
+            return
+        }
+        NSApplication.shared.applicationIconImage = nsImage
+    }
+
     func bootstrapSession() async {
         guard !authToken.isEmpty else { return }
         do {

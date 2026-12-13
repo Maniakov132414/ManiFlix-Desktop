@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = '3.2.2';
-  const APP_BUILD = 322;
+  const APP_VERSION = '3.3.0';
+  const APP_BUILD = 330;
 
   const SUBTITLE_COLOR_SWATCHES = [
     '#ffffff', '#f8fafc', '#fef08a', '#ffe066', '#fbbf24', '#fb923c',
