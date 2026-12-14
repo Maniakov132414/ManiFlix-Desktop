@@ -371,10 +371,21 @@ final class AppPreferences: ObservableObject {
         return ("custom", "Tuỳ chỉnh", customAccentHex, a2, customBgHex, customSurfaceHex, Color(hex: customBgHex).luminance > 0.55)
     }
 
-    var currentAccentColor: Color { Color(hex: resolvedPalette().accentHex) }
-    var currentAccent2Color: Color { Color(hex: resolvedPalette().accent2Hex) }
+    var currentAccentColor: Color {
+        if let meta = SeasonalThemeManager.shared.activeMeta {
+            return Color(hex: meta.accentHex)
+        }
+        return Color(hex: resolvedPalette().accentHex)
+    }
+    var currentAccent2Color: Color {
+        if let meta = SeasonalThemeManager.shared.activeMeta {
+            return Color(hex: meta.accent2Hex)
+        }
+        return Color(hex: resolvedPalette().accent2Hex)
+    }
     var currentAccentInk: Color {
-        Color(hex: resolvedPalette().accentHex).luminance > 0.55 ? Color(hex: "#0a0a0c") : .white
+        let hex = SeasonalThemeManager.shared.activeMeta?.accentHex ?? resolvedPalette().accentHex
+        return Color(hex: hex).luminance > 0.55 ? Color(hex: "#0a0a0c") : .white
     }
 
     var resolvedColorScheme: ColorScheme? {
@@ -479,5 +490,6 @@ final class AppPreferences: ObservableObject {
         forwardBufferSeconds = 45
         subtitleColorHex = "#ffffff"
         subtitleFontName = ""
+        SeasonalThemeManager.shared.seasonalThemeEnabled = true
     }
 }

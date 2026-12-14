@@ -1,6 +1,133 @@
 (() => {
-  const APP_VERSION = '3.3.0';
-  const APP_BUILD = 330;
+  const APP_VERSION = '3.3.1';
+  const APP_BUILD = 331;
+
+  const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
+  const VALID_SEASONS = ['newyear', 'christmas', 'tet', 'valentine', 'hungkings', 'reunification', 'nationalday', 'midautumn', 'halloween'];
+  const VALID_XMAS_PAL = ['pine', 'crimson', 'frost'];
+  const SEASON_META = {
+    newyear: {
+      label: 'Tết Dương Lịch',
+      badge: 'CHÚC MỪNG NĂM MỚI · HAPPY NEW YEAR',
+      title: 'Tuyển Tập Phim Chào Năm Mới',
+      desc: 'Khởi đầu năm mới rực rỡ cùng những bộ phim đặc sắc nhất trên ManiFlix.',
+      randomLabel: 'Random Phim Năm Mới'
+    },
+    christmas: {
+      label: 'Giáng Sinh',
+      badge: 'GIÁNG SINH AN LÀNH',
+      title: 'Tuyển Tập Phim Mùa Giáng Sinh',
+      desc: 'Chúc bạn một mùa Giáng Sinh ấm áp bên những thước phim yêu thích.',
+      randomLabel: 'Random Phim Noel'
+    },
+    tet: {
+      label: 'Tết Nguyên Đán',
+      badge: 'CHÚC MỪNG NĂM MỚI · AN KHANG THỊNH VƯỢNG',
+      title: 'Tuyển Tập Phim Xuân Sum Vầy',
+      desc: 'Vạn sự như ý, khai xuân rộn ràng cùng những bộ phim chiếu rạp đặc sắc.',
+      randomLabel: 'Random Phim Tết'
+    },
+    valentine: {
+      label: 'Valentine',
+      badge: "VALENTINE NGỌT NGÀO · HAPPY VALENTINE'S DAY",
+      title: 'Tuyển Tập Phim Lãng Mạn 14/02',
+      desc: 'Gửi trọn yêu thương cùng những câu chuyện tình cảm đáng nhớ nhất.',
+      randomLabel: 'Random Phim Tình Cảm'
+    },
+    hungkings: {
+      label: 'Giỗ Tổ Hùng Vương',
+      badge: 'GIỖ TỔ HÙNG VƯƠNG · UỐNG NƯỚC NHỚ NGUỒN',
+      title: 'Tuyển Tập Phim Lịch Sử & Văn Hóa Việt',
+      desc: 'Hướng về cội nguồn dân tộc cùng những thước phim lịch sử, cổ trang đặc sắc.',
+      randomLabel: 'Random Phim Lịch Sử'
+    },
+    reunification: {
+      label: 'Đại lễ 30/04 – 01/05',
+      badge: 'CHÀO MỪNG ĐẠI LỄ 30/04 – 01/05 · TỰ HÀO VIỆT NAM',
+      title: 'Tuyển Tập Phim Lịch Sử & Điện Ảnh Việt',
+      desc: 'Kỷ niệm ngày Giải phóng miền Nam, Thống nhất đất nước và Quốc tế Lao động.',
+      randomLabel: 'Random Phim Việt Nam'
+    },
+    nationalday: {
+      label: 'Quốc Khánh 02/09',
+      badge: 'CHÀO MỪNG QUỐC KHÁNH 02/09 · ĐỘC LẬP – TỰ DO – HẠNH PHÚC',
+      title: 'Tuyển Tập Phim Mừng Lễ Quốc Khánh',
+      desc: 'Hòa chung không khí Quốc Khánh 02/09 cùng kho phim chọn lọc trên ManiFlix.',
+      randomLabel: 'Random Phim Quốc Khánh'
+    },
+    midautumn: {
+      label: 'Tết Trung Thu',
+      badge: 'TRUNG THU ĐOÀN VIÊN · VUI TẾT TRÔNG TRĂNG',
+      title: 'Tuyển Tập Phim Đêm Trăng Rằm',
+      desc: 'Chúc bạn và gia đình một mùa Trung Thu sum họp, trọn vẹn niềm vui.',
+      randomLabel: 'Random Phim Trung Thu'
+    },
+    halloween: {
+      label: 'Halloween',
+      badge: 'HAPPY HALLOWEEN · ĐÊM HỘI HÓA TRANG',
+      title: 'Tuyển Tập Phim Kinh Dị & Bí Ẩn',
+      desc: 'Sẵn sàng cho những giây phút hồi hộp và rùng rợn trong đêm Halloween.',
+      randomLabel: 'Random Phim Halloween'
+    }
+  };
+  const SEASON_ACCENTS = {
+    christmas: {
+      pine:    { accent: '#dc2626', accent2: '#ef4444', gold: '#fbbf24' },
+      crimson: { accent: '#e11d48', accent2: '#fb7185', gold: '#fcd34d' },
+      frost:   { accent: '#38bdf8', accent2: '#7dd3fc', gold: '#e2e8f0' }
+    },
+    newyear: [
+      { accent: '#eab308', accent2: '#38bdf8', gold: '#fde047' },
+      { accent: '#6366f1', accent2: '#fbbf24', gold: '#fde68a' },
+      { accent: '#10b981', accent2: '#facc15', gold: '#fef08a' }
+    ],
+    hungkings: [
+      { accent: '#d97706', accent2: '#b45309', gold: '#fde68a' },
+      { accent: '#f59e0b', accent2: '#dc2626', gold: '#fef08a' },
+      { accent: '#ca8a04', accent2: '#059669', gold: '#fde047' }
+    ],
+    reunification: [
+      { accent: '#dc2626', accent2: '#facc15', gold: '#fde047' },
+      { accent: '#b91c1c', accent2: '#fbbf24', gold: '#fef08a' },
+      { accent: '#ef4444', accent2: '#fde047', gold: '#fef9c3' }
+    ],
+    nationalday: [
+      { accent: '#e11d48', accent2: '#fbbf24', gold: '#fef08a' },
+      { accent: '#dc2626', accent2: '#facc15', gold: '#fde047' },
+      { accent: '#b91c1c', accent2: '#f59e0b', gold: '#fde68a' }
+    ],
+    tet: [
+      { accent: '#ef4444', accent2: '#f59e0b', gold: '#fde047' },
+      { accent: '#fb7185', accent2: '#10b981', gold: '#f9a8d4' },
+      { accent: '#eab308', accent2: '#dc2626', gold: '#fef08a' }
+    ],
+    valentine: [
+      { accent: '#f43f5e', accent2: '#fb7185', gold: '#fda4af' },
+      { accent: '#f472b6', accent2: '#fda4af', gold: '#fbcfe8' },
+      { accent: '#be123c', accent2: '#fb7185', gold: '#fecdd3' }
+    ],
+    midautumn: [
+      { accent: '#f59e0b', accent2: '#fbbf24', gold: '#fef08a' },
+      { accent: '#ea580c', accent2: '#facc15', gold: '#fde047' },
+      { accent: '#8b5cf6', accent2: '#fde047', gold: '#fef08a' }
+    ],
+    halloween: [
+      { accent: '#f97316', accent2: '#a855f7', gold: '#fb923c' },
+      { accent: '#10b981', accent2: '#f97316', gold: '#6ee7b7' },
+      { accent: '#dc2626', accent2: '#fb923c', gold: '#fca5a5' }
+    ]
+  };
+  const SEASON_SCENES_960 = {
+    christmas: '<defs><radialGradient id="xm-bulb-g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b" stop-opacity="0.45"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></radialGradient><radialGradient id="xm-bulb-r" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fca5a5"/><stop offset="50%" stop-color="#ef4444" stop-opacity="0.45"/><stop offset="100%" stop-color="#ef4444" stop-opacity="0"/></radialGradient></defs><path d="M0,11 Q120,26 240,10 Q360,24 480,12 Q600,26 720,10 Q840,24 960,12" fill="none" stroke="rgba(203,213,225,0.45)" stroke-width="1.6"/><g class="mf-anim-twinkle-1"><circle cx="140" cy="18" r="14" fill="url(#xm-bulb-g)"/><circle cx="140" cy="18" r="3.5" fill="#fef08a"/><circle cx="480" cy="14" r="14" fill="url(#xm-bulb-g)"/><circle cx="480" cy="14" r="3.5" fill="#fef08a"/><circle cx="755" cy="16" r="15" fill="url(#xm-bulb-g)"/><circle cx="755" cy="16" r="3.8" fill="#fef08a"/></g><g class="mf-anim-twinkle-2"><circle cx="310" cy="16" r="14" fill="url(#xm-bulb-r)"/><circle cx="310" cy="16" r="3.5" fill="#fca5a5"/><circle cx="620" cy="20" r="16" fill="url(#xm-bulb-r)"/><circle cx="620" cy="20" r="4" fill="#fca5a5"/></g><path d="M0,0 L165,0 Q110,36 48,46 Q18,56 0,88 Z" fill="#064e3b" opacity="0.72"/><path d="M960,0 L775,0 Q835,40 904,52 Q936,64 960,96 Z" fill="#064e3b" opacity="0.72"/><circle cx="72" cy="28" r="4.8" fill="#dc2626"/><circle cx="81" cy="34" r="4.2" fill="#ef4444"/><circle cx="880" cy="32" r="5" fill="#dc2626"/><circle cx="890" cy="25" r="4.2" fill="#ef4444"/><g transform="translate(650,92)"><g class="mf-anim-spin" style="transform-origin:0 0;" opacity="0.58"><g stroke="#e0f2fe" stroke-width="1.6" stroke-linecap="round"><line x1="0" y1="-26" x2="0" y2="26"/><line x1="-22.5" y1="-13" x2="22.5" y2="13"/><line x1="-22.5" y1="13" x2="22.5" y2="-13"/><circle cx="0" cy="0" r="5" fill="#bae6fd" stroke="none"/></g></g></g><g transform="translate(555,148)"><g class="mf-anim-float" style="transform-origin:0 0;"><g stroke="#bae6fd" stroke-width="1.3" stroke-linecap="round" opacity="0.46"><line x1="0" y1="-16" x2="0" y2="16"/><line x1="-14" y1="-8" x2="14" y2="8"/><line x1="-14" y1="8" x2="14" y2="-8"/></g></g></g>',
+    newyear: '<defs><radialGradient id="ny-g1" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef08a" stop-opacity="0.75"/><stop offset="45%" stop-color="#eab308" stop-opacity="0.22"/><stop offset="100%" stop-color="#eab308" stop-opacity="0"/></radialGradient><radialGradient id="ny-c1" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.65"/><stop offset="50%" stop-color="#0284c7" stop-opacity="0.18"/><stop offset="100%" stop-color="#0284c7" stop-opacity="0"/></radialGradient><linearGradient id="ny-beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fde047" stop-opacity="0"/><stop offset="50%" stop-color="#fde047" stop-opacity="0.14"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/></linearGradient></defs><polygon class="mf-anim-sweep" points="-120,240 -20,0 140,0 40,240" fill="url(#ny-beam)"/><g transform="translate(640,88)"><g class="mf-anim-burst-1" style="transform-origin:0 0;"><circle cx="0" cy="0" r="76" fill="url(#ny-g1)"/><g stroke="#fde047" stroke-linecap="round"><line x1="0" y1="-58" x2="0" y2="-14" stroke-width="2.2"/><line x1="0" y1="14" x2="0" y2="58" stroke-width="2.2"/><line x1="-58" y1="0" x2="-14" y2="0" stroke-width="2.2"/><line x1="14" y1="0" x2="58" y2="0" stroke-width="2.2"/><line x1="-42" y1="-42" x2="-10" y2="-10" stroke-width="1.8"/><line x1="10" y1="10" x2="42" y2="42" stroke-width="1.8"/><line x1="42" y1="-42" x2="10" y2="-10" stroke-width="1.8"/><line x1="-10" y1="10" x2="-42" y2="42" stroke-width="1.8"/><circle cx="0" cy="-64" r="2.4" fill="#ffffff" stroke="none"/><circle cx="64" cy="0" r="2.4" fill="#38bdf8" stroke="none"/><circle cx="-46" cy="46" r="2.2" fill="#fef08a" stroke="none"/><circle cx="46" cy="46" r="2.2" fill="#f472b6" stroke="none"/></g></g></g><g transform="translate(745,136)"><g class="mf-anim-burst-2" style="transform-origin:0 0;"><circle cx="0" cy="0" r="54" fill="url(#ny-c1)"/><g stroke="#38bdf8" stroke-linecap="round" opacity="0.88"><line x1="0" y1="-40" x2="0" y2="-10" stroke-width="1.8"/><line x1="0" y1="10" x2="0" y2="40" stroke-width="1.8"/><line x1="-40" y1="0" x2="-10" y2="0" stroke-width="1.8"/><line x1="10" y1="0" x2="40" y2="0" stroke-width="1.8"/></g></g></g><path d="M14,36 Q14,14 36,14 M946,36 Q946,14 924,14 M14,204 Q14,226 36,226 M946,204 Q946,226 924,226" fill="none" stroke="#eab308" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>',
+    tet: '<defs><radialGradient id="tet-lan" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#fef08a" stop-opacity="0.55"/><stop offset="55%" stop-color="#dc2626" stop-opacity="0.25"/><stop offset="100%" stop-color="#dc2626" stop-opacity="0"/></radialGradient></defs><path d="M14,36 Q14,14 36,14 M946,36 Q946,14 924,14 M14,204 Q14,226 36,226 M946,204 Q946,226 924,226" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" opacity="0.82"/><path d="M510,0 Q610,36 740,14 Q815,2 910,30" fill="none" stroke="#78350f" stroke-width="4.2" stroke-linecap="round"/><g transform="translate(565,58)"><circle cx="0" cy="-6" r="4.2" fill="#fde047"/><circle cx="5.7" cy="-1.8" r="4.2" fill="#facc15"/><circle cx="3.5" cy="4.9" r="4.2" fill="#fde047"/><circle cx="-3.5" cy="4.9" r="4.2" fill="#facc15"/><circle cx="-5.7" cy="-1.8" r="4.2" fill="#fde047"/><circle cx="0" cy="0" r="2.2" fill="#dc2626"/></g><g transform="translate(612,18)"><g class="mf-anim-sway" style="transform-origin:0 0;"><g transform="translate(0,54)"><circle cx="0" cy="0" r="42" fill="url(#tet-lan)"/><line x1="0" y1="-54" x2="0" y2="-22" stroke="#fde047" stroke-width="1.6"/><rect x="-15" y="-22" width="30" height="38" rx="13" fill="#dc2626" stroke="#fbbf24" stroke-width="2"/><line x1="0" y1="19" x2="0" y2="38" stroke="#fbbf24" stroke-width="2"/></g></g></g><g transform="translate(705,18)"><g class="mf-anim-sway-2" style="transform-origin:0 0;"><g transform="translate(0,68) scale(0.82)"><circle cx="0" cy="0" r="42" fill="url(#tet-lan)"/><line x1="0" y1="-68" x2="0" y2="-22" stroke="#fde047" stroke-width="1.6"/><rect x="-15" y="-22" width="30" height="38" rx="13" fill="#b91c1c" stroke="#fbbf24" stroke-width="2"/><line x1="0" y1="19" x2="0" y2="38" stroke="#fbbf24" stroke-width="2"/></g></g></g>',
+    valentine: '<defs><radialGradient id="val-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fb7185" stop-opacity="0.42"/><stop offset="100%" stop-color="#fb7185" stop-opacity="0"/></radialGradient></defs><path d="M430,220 C510,165 560,70 645,115 C715,152 750,52 820,24" fill="none" stroke="rgba(253,164,175,0.42)" stroke-width="3.2" stroke-linecap="round"/><g transform="translate(640,96)"><g class="mf-anim-float" style="transform-origin:0 0;"><circle cx="0" cy="0" r="56" fill="url(#val-glow)"/><path d="M0,28 C-26,8 -34,-20 -20,-30 A15,15 0 0 1 0,-20 A15,15 0 0 1 20,-30 C34,-20 26,8 0,28 Z" fill="#f43f5e" fill-opacity="0.78" stroke="#ffe4e6" stroke-width="1.6"/></g></g><g class="mf-anim-float-2"><circle cx="555" cy="150" r="36" fill="url(#val-glow)"/><path d="M726,82 C715,73 712,62 718,57 A6.5,6.5 0 0 1 726,61 A6.5,6.5 0 0 1 734,57 C740,62 737,73 726,82 Z" fill="#fda4af" fill-opacity="0.86" stroke="#fff1f2" stroke-width="1.1"/></g>',
+    hungkings: '<defs><radialGradient id="hk-aura" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#fbbf24" stop-opacity="0.34"/><stop offset="60%" stop-color="#92400e" stop-opacity="0.14"/><stop offset="100%" stop-color="#451a03" stop-opacity="0"/></radialGradient></defs><circle cx="640" cy="120" r="165" fill="url(#hk-aura)"/><g transform="translate(640,120)"><g class="mf-anim-spin" style="transform-origin:0 0;" opacity="0.62"><circle cx="0" cy="0" r="92" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="6 4"/><circle cx="0" cy="0" r="64" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="3 3"/><circle cx="0" cy="0" r="24" fill="rgba(251,191,36,0.22)" stroke="#fde68a" stroke-width="1.6"/><polygon points="0,-52 7,-14 48,-24 14,-3 38,34 0,14 -38,34 -14,-3 -48,-24 -7,-14" fill="#fde68a" opacity="0.5"/></g></g><path d="M14,36 Q14,14 36,14 M946,36 Q946,14 924,14 M14,204 Q14,226 36,226 M946,204 Q946,226 924,226" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round" opacity="0.82"/>',
+    reunification: '<defs><linearGradient id="re-flag" x1="0" y1="0" x2="1" y2="0.12"><stop offset="0%" stop-color="#dc2626" stop-opacity="0"/><stop offset="22%" stop-color="#dc2626" stop-opacity="0.62"/><stop offset="76%" stop-color="#b91c1c" stop-opacity="0.48"/><stop offset="100%" stop-color="#7f1d1d" stop-opacity="0"/></linearGradient><radialGradient id="re-star-g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fde047" stop-opacity="0.56"/><stop offset="100%" stop-color="#fde047" stop-opacity="0"/></radialGradient></defs><path d="M430,22 Q540,48 640,20 T845,34 L845,156 Q740,128 640,152 T430,136 Z" fill="url(#re-flag)"/><circle cx="640" cy="96" r="64" fill="url(#re-star-g)" class="mf-anim-twinkle-1"/><g transform="translate(640,96)"><g class="mf-anim-float" style="transform-origin:0 0;"><polygon points="0,-34 9.3,-11.2 33,-9 14.8,7.2 20.4,31 0,18.2 -20.4,31 -14.8,7.2 -33,-9 -9.3,-11.2" fill="#fde047" stroke="#fef9c3" stroke-width="1.3"/></g></g><path d="M14,36 Q14,14 36,14 M946,36 Q946,14 924,14 M14,204 Q14,226 36,226 M946,204 Q946,226 924,226" fill="none" stroke="#fde047" stroke-width="1.8" stroke-linecap="round" opacity="0.82"/>',
+    nationalday: '<defs><radialGradient id="nd-glow" cx="50%" cy="60%" r="55%"><stop offset="0%" stop-color="#fbbf24" stop-opacity="0.48"/><stop offset="65%" stop-color="#e11d48" stop-opacity="0.18"/><stop offset="100%" stop-color="#e11d48" stop-opacity="0"/></radialGradient></defs><circle cx="640" cy="145" r="118" fill="url(#nd-glow)" class="mf-anim-twinkle-1"/><g transform="translate(640,62)"><polygon points="0,-24 6.6,-7.8 23.2,-6.4 10.5,5.1 14.4,21.8 0,12.9 -14.4,21.8 -10.5,5.1 -23.2,-6.4 -6.6,-7.8" fill="#fef08a" stroke="#fbbf24" stroke-width="1"/></g><path d="M14,36 Q14,14 36,14 M946,36 Q946,14 924,14 M14,204 Q14,226 36,226 M946,204 Q946,226 924,226" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" opacity="0.82"/>',
+    midautumn: '<defs><radialGradient id="ma-moon" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef9c3" stop-opacity="0.95"/><stop offset="55%" stop-color="#fde047" stop-opacity="0.32"/><stop offset="100%" stop-color="#fde047" stop-opacity="0"/></radialGradient></defs><circle cx="695" cy="84" r="88" fill="url(#ma-moon)" class="mf-anim-twinkle-1"/><circle cx="695" cy="84" r="44" fill="#fef08a"/><g transform="translate(565,0)"><g class="mf-anim-sway" style="transform-origin:0 0;"><g transform="translate(0,78)"><line x1="0" y1="-78" x2="0" y2="-28" stroke="#fde047" stroke-width="1.4"/><polygon points="0,-28 7.5,-9 27,-7 12.5,6 16.5,25 0,15.5 -16.5,25 -12.5,6 -27,-7 -7.5,-9" fill="#ef4444" fill-opacity="0.88" stroke="#fde047" stroke-width="1.6"/><circle cx="0" cy="0" r="6" fill="#fef08a"/></g></g></g>',
+    halloween: '<defs><radialGradient id="hw-moon" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.92"/><stop offset="55%" stop-color="#9333ea" stop-opacity="0.28"/><stop offset="100%" stop-color="#9333ea" stop-opacity="0"/></radialGradient></defs><path d="M0,0 L0,96 M0,0 L125,0 M0,0 L84,82 M0,34 Q36,30 44,0 M0,68 Q62,56 84,0" fill="none" stroke="rgba(226,232,240,0.44)" stroke-width="1.2"/><circle cx="672" cy="84" r="82" fill="url(#hw-moon)" class="mf-anim-twinkle-1"/><circle cx="672" cy="84" r="40" fill="#f3e8ff" opacity="0.88"/><g class="mf-anim-float"><path d="M618,74 C627,63 636,67 640,72 L643,64 L646,72 C650,67 659,63 668,74 C659,77 652,81 647,78 C644,82 642,82 639,78 C634,81 627,77 618,74 Z" fill="#1e0b36"/></g><g transform="translate(565,198)"><g class="mf-anim-flicker" style="transform-origin:0 0;"><ellipse cx="0" cy="0" rx="22" ry="16" fill="#ea580c" opacity="0.88"/><ellipse cx="0" cy="0" rx="12" ry="16" fill="#f97316" opacity="0.9"/><polygon points="-9,-4 -4,-4 -6.5,-9" fill="#fef08a"/><polygon points="4,-4 9,-4 6.5,-9" fill="#fef08a"/><path d="M-10,4 Q0,12 10,4 L6,8 Q0,11 -6,8 Z" fill="#fef08a"/></g></g>'
+  };
 
   const SUBTITLE_COLOR_SWATCHES = [
     '#ffffff', '#f8fafc', '#fef08a', '#ffe066', '#fbbf24', '#fb923c',
@@ -232,9 +359,17 @@
     category: 'all',
     heroIdx: 0,
     heroMovies: [],
+    recommendedMovies: [],
     seriesMovies: [],
     singleMovies: [],
     animeMovies: [],
+    seasonal: {
+      enabled: localStorage.getItem(LS_SEASONAL_ENABLED) !== '0',
+      server: null,
+      movies: [],
+      expanded: false,
+      lastRandomSlug: ''
+    },
     filteredMovies: [],
     discoverPage: 1,
     discoverHasMore: false,
@@ -397,6 +532,42 @@
     return hexLuminance(hex) > 0.55 ? '#0a0a0c' : '#ffffff';
   }
 
+  function hexToRgbStr(hex) {
+    const h = String(hex || '#e5482e').replace('#', '');
+    if (h.length !== 6) return '229, 72, 46';
+    const r = parseInt(h.slice(0, 2), 16) || 0;
+    const g = parseInt(h.slice(2, 4), 16) || 0;
+    const b = parseInt(h.slice(4, 6), 16) || 0;
+    return `${r}, ${g}, ${b}`;
+  }
+
+  function getActiveSeason() {
+    if (!state.seasonal.enabled || !state.seasonal.server) return null;
+    const raw = state.seasonal.server.activeSeason;
+    return VALID_SEASONS.includes(raw) ? raw : null;
+  }
+
+  function getXmasPalette() {
+    const eff = state.seasonal.server && (state.seasonal.server.effectiveChristmasPalette || state.seasonal.server.christmasPalette);
+    return VALID_XMAS_PAL.includes(eff) ? eff : 'pine';
+  }
+
+  function getAnnualEdition() {
+    const ed = state.seasonal.server && Number(state.seasonal.server.annualEdition);
+    return Number.isInteger(ed) && ed >= 0 && ed <= 2 ? ed : 0;
+  }
+
+  function getActiveSeasonAccent() {
+    const season = getActiveSeason();
+    if (!season) return null;
+    if (season === 'christmas') {
+      return SEASON_ACCENTS.christmas[getXmasPalette()] || SEASON_ACCENTS.christmas.pine;
+    }
+    const list = SEASON_ACCENTS[season];
+    if (!Array.isArray(list) || !list.length) return null;
+    return list[getAnnualEdition()] || list[0];
+  }
+
   function resolvedPalette() {
     const p = state.prefs;
     let isLight = p.themeMode === 'light';
@@ -406,12 +577,13 @@
       isLight = hexLuminance(p.bg) > 0.55;
     }
 
+    let base;
     if (p.presetId !== 'custom') {
       const legacy = LEGACY_THEME_PRESET_MAP[p.presetId];
       const pid = legacy ? legacy.id : p.presetId;
       const pr = THEME_PRESETS.find(x => x.id === pid) || THEME_PRESETS[0];
       const pol = isLight ? pr.light : pr.dark;
-      return {
+      base = {
         presetId: pr.id,
         presetName: pr.name,
         bg: pol.bg,
@@ -421,30 +593,46 @@
         accentInk: accentInkForHex(pol.accent),
         isLight
       };
+    } else {
+      const accent = p.accent || '#e5482e';
+      const accent2 = p.accent2 || accent;
+      const bg = p.bg || (isLight ? '#f5f2eb' : '#0a0a0c');
+      const surface = p.surface || (isLight ? '#ffffff' : '#121216');
+      base = {
+        presetId: 'custom',
+        presetName: 'Tuỳ chỉnh',
+        bg,
+        surface,
+        accent,
+        accent2,
+        accentInk: accentInkForHex(accent),
+        isLight: hexLuminance(bg) > 0.55
+      };
     }
 
-    const accent = p.accent || '#e5482e';
-    const accent2 = p.accent2 || accent;
-    const bg = p.bg || (isLight ? '#f5f2eb' : '#0a0a0c');
-    const surface = p.surface || (isLight ? '#ffffff' : '#121216');
-    return {
-      presetId: 'custom',
-      presetName: 'Tuỳ chỉnh',
-      bg,
-      surface,
-      accent,
-      accent2,
-      accentInk: accentInkForHex(accent),
-      isLight: hexLuminance(bg) > 0.55
-    };
+    const activeSeason = getActiveSeason();
+    const sAcc = getActiveSeasonAccent();
+    if (activeSeason && sAcc) {
+      return Object.assign({}, base, {
+        accent: sAcc.accent,
+        accent2: sAcc.accent2,
+        accentInk: accentInkForHex(sAcc.accent),
+        seasonalGold: sAcc.gold,
+        activeSeason
+      });
+    }
+    return base;
   }
 
   function applyTheme() {
     const pal = resolvedPalette();
-    const root = document.documentElement.style;
+    const rootEl = document.documentElement;
+    const root = rootEl.style;
     root.setProperty('--accent', pal.accent);
     root.setProperty('--accent2', pal.accent2);
     root.setProperty('--accent-ink', pal.accentInk);
+    root.setProperty('--accent-rgb', hexToRgbStr(pal.accent));
+    root.setProperty('--seasonal-gold', pal.seasonalGold || '#fbbf24');
     root.setProperty('--bg', pal.bg);
     root.setProperty('--surface', pal.surface);
     root.setProperty('--text-primary', pal.isLight ? '#16161C' : '#F5F5F7');
@@ -453,6 +641,16 @@
     root.setProperty('--card-stroke', pal.isLight ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.11)');
     root.setProperty('--sidebar-bg', pal.isLight ? 'rgba(244,242,235,0.92)' : 'rgba(16,16,20,0.90)');
     root.setProperty('--phone-cols', String(state.prefs.phoneCols || 3));
+    if (pal.activeSeason) {
+      rootEl.setAttribute('data-mf-season', pal.activeSeason);
+      rootEl.setAttribute('data-mf-edition', String(getAnnualEdition()));
+      if (pal.activeSeason === 'christmas') rootEl.setAttribute('data-mf-xmas', getXmasPalette());
+      else rootEl.removeAttribute('data-mf-xmas');
+    } else {
+      rootEl.removeAttribute('data-mf-season');
+      rootEl.removeAttribute('data-mf-edition');
+      rootEl.removeAttribute('data-mf-xmas');
+    }
     const amb = document.getElementById('ambientBackdrop');
     if (amb) amb.style.display = state.prefs.ambient ? 'block' : 'none';
     applySubtitleStyle();
@@ -1193,13 +1391,40 @@
     return [];
   }
 
+  function deduplicateMoviesBySlug(list) {
+    const out = [];
+    const seen = new Set();
+    for (const m of (Array.isArray(list) ? list : [])) {
+      if (!m || !m.slug || seen.has(m.slug)) continue;
+      seen.add(m.slug);
+      out.push(m);
+    }
+    return out;
+  }
+
+  async function loadSeasonalTheme() {
+    try {
+      const data = await api('/api/theme/seasonal?limit=36', { cache: 'no-store' });
+      if (data && data.ok) {
+        state.seasonal.server = data;
+        state.seasonal.movies = deduplicateMoviesBySlug(data.movies || []).slice(0, 36);
+        applyTheme();
+        syncSeasonalParticles();
+      }
+    } catch {}
+  }
+
   async function loadDiscover() {
     try {
       let latestItems = [];
       let seriesItems = [];
       let singleItems = [];
       let animeItems = [];
+      let recItems = [];
       let usedBootstrap = false;
+
+      const seasonalPromise = loadSeasonalTheme();
+      const recPromise = api('/api/recommendations').catch(() => ({ items: [] }));
 
       try {
         const boot = await api('/api/bootstrap/discover');
@@ -1223,12 +1448,16 @@
         animeItems = anime.items || [];
       }
 
+      const [, recRes] = await Promise.all([seasonalPromise, recPromise]);
+      recItems = extractItems(recRes);
+
       state.heroMovies = latestItems;
       state.discoverPage = 1;
       state.discoverHasMore = state.heroMovies.length >= 10;
       state.seriesMovies = seriesItems;
       state.singleMovies = singleItems;
       state.animeMovies = animeItems;
+      state.recommendedMovies = deduplicateMoviesBySlug(recItems);
       if (state.heroMovies[0]) {
         setAmbientUrl(resolveImg(state.heroMovies[0].poster_url || state.heroMovies[0].thumb_url));
       }
@@ -1930,6 +2159,7 @@
     dots.querySelectorAll('.hero-dot').forEach((d, idx) => {
       d.classList.toggle('active', idx === state.heroIdx);
     });
+    requestAnimationFrame(() => mountSeasonalOrnaments());
   }
 
   function bindHeroEvents() {
@@ -1995,6 +2225,822 @@
     }, 7000);
   }
 
+  function makeSlotRng(slotId) {
+    let s = 2166136261;
+    const str = String(slotId || 'snow');
+    for (let i = 0; i < str.length; i++) {
+      s ^= str.charCodeAt(i);
+      s = Math.imul(s, 16777619);
+    }
+    return () => {
+      s = (s + 0x6D2B79F5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function renderSnowCapCanvas(el, slotId, cfg) {
+    if (!el) return;
+    const insetX = cfg.insetX || 0;
+    const rawW = el.offsetWidth - insetX * 2;
+    if (rawW < 18) {
+      if (el.dataset.mfSnowRetry !== '1') {
+        el.dataset.mfSnowRetry = '1';
+        requestAnimationFrame(() => renderSnowCapCanvas(el, slotId, cfg));
+      }
+      return;
+    }
+    delete el.dataset.mfSnowRetry;
+
+    const cssW = Math.max(22, Math.round(rawW));
+    const cssH = cfg.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const c = document.createElement('canvas');
+    c.className = 'mf-seasonal-ornament mf-snow-cap-canvas';
+    c.setAttribute('aria-hidden', 'true');
+    c.width = Math.round(cssW * dpr);
+    c.height = Math.round(cssH * dpr);
+    c.style.cssText = `top:${cfg.top}px;left:${insetX}px;width:${cssW}px;height:${cssH}px;`;
+
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const rnd = makeSlotRng(slotId + '-' + Math.round(cssW / 12));
+    const baseY = cfg.baseY || 7;
+    const amp = cfg.moundAmp || 3;
+    const isHero = Boolean(cfg.icicles);
+
+    const f1 = 2 + rnd() * 2.2, p1 = rnd() * Math.PI * 2;
+    const f2 = 4.5 + rnd() * 3.5, p2 = rnd() * Math.PI * 2;
+    const f3 = 8 + rnd() * 5, p3 = rnd() * Math.PI * 2;
+    const fb1 = 2.6 + rnd() * 2.4, pb1 = rnd() * Math.PI * 2;
+    const fb2 = 6 + rnd() * 4, pb2 = rnd() * Math.PI * 2;
+
+    const step = 2;
+    const ptsTop = [];
+    const ptsBot = [];
+    for (let x = 0; x <= cssW; x += step) {
+      const cx = Math.min(cssW, x);
+      const t = cssW > 0 ? cx / cssW : 0;
+      const env = Math.pow(Math.sin(t * Math.PI), 0.55);
+      const u = t * Math.PI;
+      const hillTop = 0.52 * (0.5 + 0.5 * Math.sin(u * f1 + p1))
+        + 0.32 * (0.5 + 0.5 * Math.sin(u * f2 + p2))
+        + 0.16 * (0.5 + 0.5 * Math.sin(u * f3 + p3));
+      const undulBot = 0.62 * (0.5 + 0.5 * Math.sin(u * fb1 + pb1))
+        + 0.38 * (0.5 + 0.5 * Math.cos(u * fb2 + pb2));
+
+      let ty, by;
+      if (isHero) {
+        ty = 0;
+        by = 3.2 + (3.8 + amp * 1.15 * (0.35 + 0.65 * hillTop) + 2.2 * undulBot) * env;
+      } else {
+        const rimY = baseY;
+        ty = rimY - (1.2 + amp * (0.55 + 0.8 * hillTop)) * env;
+        by = rimY + (0.7 + 2.3 * undulBot) * env;
+      }
+      ptsTop.push([cx, ty]);
+      ptsBot.push([cx, by]);
+    }
+    if (ptsTop[ptsTop.length - 1][0] < cssW) {
+      ptsTop.push([cssW, isHero ? 0 : baseY]);
+      ptsBot.push([cssW, isHero ? 3.2 : baseY]);
+    }
+
+    const traceSilhouette = () => {
+      ctx.beginPath();
+      ctx.moveTo(ptsTop[0][0], ptsTop[0][1]);
+      for (let i = 1; i < ptsTop.length; i++) ctx.lineTo(ptsTop[i][0], ptsTop[i][1]);
+      for (let i = ptsBot.length - 1; i >= 0; i--) ctx.lineTo(ptsBot[i][0], ptsBot[i][1]);
+      ctx.closePath();
+    };
+
+    // 1. Sculpted snow drift fill + cool underside drop shadow
+    const snowGrad = ctx.createLinearGradient(0, 0, 0, baseY + amp + 4);
+    snowGrad.addColorStop(0, '#ffffff');
+    snowGrad.addColorStop(0.58, '#eef5fe');
+    snowGrad.addColorStop(1, '#bfd7f0');
+    ctx.save();
+    ctx.shadowColor = 'rgba(7, 16, 34, 0.46)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1.6;
+    traceSilhouette();
+    ctx.fillStyle = snowGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Clipped internal pillow shading & frost speckles
+    ctx.save();
+    traceSilhouette();
+    ctx.clip();
+
+    const puffCount = Math.max(10, Math.min(200, Math.round(cssW / 11)));
+    for (let i = 0; i < puffCount; i++) {
+      const frac = (i + 0.5) / puffCount;
+      const idx = Math.min(ptsTop.length - 1, Math.floor(frac * (ptsTop.length - 1)));
+      const px = ptsTop[idx][0] + (rnd() - 0.5) * 4;
+      const py = ptsTop[idx][1] + (ptsBot[idx][1] - ptsTop[idx][1]) * (0.28 + rnd() * 0.28);
+      const pr = 4 + rnd() * (isHero ? 7.5 : 4.5);
+      const pg = ctx.createRadialGradient(px, py - pr * 0.2, 0.4, px, py, pr);
+      pg.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+      pg.addColorStop(0.6, 'rgba(241, 248, 255, 0.35)');
+      pg.addColorStop(1, 'rgba(220, 236, 252, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const grainCount = Math.max(24, Math.min(420, Math.round(cssW * 0.32)));
+    for (let i = 0; i < grainCount; i++) {
+      const idx = Math.floor(rnd() * ptsTop.length);
+      const gx = ptsTop[idx][0] + (rnd() - 0.5) * 2;
+      const gy = ptsTop[idx][1] + rnd() * Math.max(1, ptsBot[idx][1] - ptsTop[idx][1]);
+      const gr = 0.55 + rnd() * 1.1;
+      ctx.fillStyle = rnd() > 0.35
+        ? `rgba(255, 255, 255, ${(0.38 + rnd() * 0.52).toFixed(2)})`
+        : `rgba(186, 220, 248, ${(0.28 + rnd() * 0.36).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Sunlit upper rim frost highlight
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(ptsTop[0][0], ptsTop[0][1] + 0.4);
+    for (let i = 1; i < ptsTop.length; i++) ctx.lineTo(ptsTop[i][0], ptsTop[i][1] + 0.4);
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Slender translucent glass icicles (Hero Banner)
+    if (cfg.icicles && cssW >= 400) {
+      const icCount = Math.min(7, Math.max(5, Math.round(cssW / 210)));
+      for (let k = 0; k < icCount; k++) {
+        const frac = (k + 0.5 + (rnd() - 0.5) * 0.32) / icCount;
+        const ix = cssW * (0.07 + frac * 0.86);
+        const idx = Math.min(ptsBot.length - 1, Math.max(0, Math.round((ix / cssW) * (ptsBot.length - 1))));
+        const topY = Math.max(3, ptsBot[idx][1] - 1.5);
+        const len = 7 + rnd() * 9;
+        const tipY = Math.min(cssH - 1.5, topY + len);
+        const bw = 1.4 + rnd() * 0.9;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(7, 16, 34, 0.32)';
+        ctx.shadowBlur = 2;
+        ctx.shadowOffsetY = 0.8;
+        const ig = ctx.createLinearGradient(ix, topY, ix, tipY);
+        ig.addColorStop(0, 'rgba(236, 248, 255, 0.82)');
+        ig.addColorStop(0.55, 'rgba(205, 236, 255, 0.48)');
+        ig.addColorStop(1, 'rgba(186, 230, 253, 0.16)');
+        ctx.fillStyle = ig;
+        ctx.beginPath();
+        ctx.moveTo(ix - bw, topY);
+        ctx.quadraticCurveTo(ix - bw * 0.52, topY + len * 0.55, ix - 0.55, tipY - 0.8);
+        ctx.arc(ix, tipY - 0.8, 0.55, Math.PI, 0, true);
+        ctx.quadraticCurveTo(ix + bw * 0.52, topY + len * 0.55, ix + bw, topY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
+        ctx.lineWidth = 0.65;
+        ctx.beginPath();
+        ctx.moveTo(ix - bw * 0.42, topY + 0.8);
+        ctx.quadraticCurveTo(ix - bw * 0.18, topY + len * 0.5, ix - 0.12, tipY - 1.8);
+        ctx.stroke();
+      }
+    }
+
+    el.appendChild(c);
+  }
+
+  function clearSeasonalOrnaments() {
+    document.querySelectorAll('.mf-seasonal-ornament').forEach(n => n.remove());
+    document.querySelectorAll('[data-mf-ornament-mounted]').forEach(el => el.removeAttribute('data-mf-ornament-mounted'));
+  }
+
+  function mountSeasonalOrnaments() {
+    clearSeasonalOrnaments();
+    if (getActiveSeason() !== 'christmas') return;
+    const slots = [
+      [document.getElementById('heroCard'), 'hero-banner', { top: 0, insetX: 14, height: 30, baseY: 7.5, moundAmp: 4.5, icicles: true }],
+      [document.getElementById('seasonalBannerCard'), 'seasonal-banner', { top: 0, insetX: 14, height: 28, baseY: 7, moundAmp: 4.2, icicles: true }],
+      [document.getElementById('btnHeroPlay'), 'btn-watch-now', { top: -5, insetX: 8, height: 14, baseY: 7.5, moundAmp: 3.2, icicles: false }],
+      [document.getElementById('btnRandomSeason'), 'btn-random-season', { top: -5, insetX: 8, height: 14, baseY: 7.5, moundAmp: 3.2, icicles: false }],
+      [document.getElementById('btnRandomMovie'), 'btn-random', { top: -4, insetX: 4, height: 12, baseY: 6.5, moundAmp: 2.5, icicles: false }],
+      [document.getElementById('btnDetailPlay'), 'btn-detail-play', { top: -5, insetX: 8, height: 14, baseY: 7.5, moundAmp: 3.2, icicles: false }]
+    ];
+    for (const [el, slotId, cfg] of slots) {
+      if (!el) continue;
+      el.setAttribute('data-mf-ornament-mounted', slotId);
+      renderSnowCapCanvas(el, slotId, cfg);
+    }
+  }
+
+  const SeasonalParticles = (() => {
+    let canvas = null, ctx = null, rafId = 0, w = 0, h = 0, dpr = 1;
+    let lastTime = 0, lastSeason = '';
+    const flakes = [];
+    const bursts = [];
+    let fwTimer = 0;
+
+    function makeSprite(size, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const g = c.getContext('2d');
+      if (g) drawFn(g, size);
+      return c;
+    }
+
+    const snowSprites = (() => {
+      const outer = 'rgba(220,238,255,0)';
+      const far = makeSprite(16, (g, s) => {
+        const r = s / 2, grad = g.createRadialGradient(r, r, 0, r, r, r);
+        grad.addColorStop(0, 'rgba(255,255,255,0.94)');
+        grad.addColorStop(0.35, 'rgba(220,238,255,0.42)');
+        grad.addColorStop(1, outer);
+        g.fillStyle = grad; g.fillRect(0, 0, s, s);
+      });
+      const mid = makeSprite(32, (g) => {
+        for (const [cx, cy, rad, str] of [[16, 15, 11, 0.85], [13.5, 17, 9, 0.62], [18.5, 16.5, 8.8, 0.6]]) {
+          const grad = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+          grad.addColorStop(0, `rgba(255,255,255,${str})`);
+          grad.addColorStop(0.45, `rgba(218,236,255,${str * 0.45})`);
+          grad.addColorStop(1, outer);
+          g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill();
+        }
+      });
+      const special = makeSprite(32, (g, s) => {
+        const c = s / 2;
+        g.save(); g.translate(c, c); g.strokeStyle = 'rgba(248,252,255,0.9)'; g.lineCap = 'round'; g.lineWidth = 1.3;
+        for (let i = 0; i < 6; i++) {
+          g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -11);
+          g.moveTo(0, -5.5); g.lineTo(-3, -8.2); g.moveTo(0, -5.5); g.lineTo(3, -8.2); g.stroke();
+        }
+        g.restore();
+      });
+      const bokeh = makeSprite(64, (g, s) => {
+        const r = s / 2, grad = g.createRadialGradient(r, r, 0, r, r, r);
+        grad.addColorStop(0, 'rgba(255,255,255,0.32)');
+        grad.addColorStop(0.45, 'rgba(220,238,255,0.14)');
+        grad.addColorStop(1, outer);
+        g.fillStyle = grad; g.fillRect(0, 0, s, s);
+      });
+      return { far, mid, special, bokeh };
+    })();
+
+    function isUiOverlayBlocking() {
+      if (document.body.classList.contains('player-open')) return true;
+      if (playerCtrl && playerCtrl.isOpen()) return true;
+      const pr = document.getElementById('playerRoot');
+      if (pr && pr.childElementCount > 0) return true;
+      const mr = document.getElementById('modalRoot');
+      if (mr && mr.childElementCount > 0) return true;
+      return false;
+    }
+
+    function ensureCanvas() {
+      if (!canvas) {
+        canvas = document.getElementById('seasonalParticlesCanvas');
+        if (!canvas) {
+          canvas = document.createElement('canvas');
+          canvas.id = 'seasonalParticlesCanvas';
+          canvas.className = 'seasonal-particles-canvas';
+          canvas.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(canvas);
+        }
+        ctx = canvas.getContext('2d');
+        resize();
+        window.addEventListener('resize', resize, { passive: true });
+      }
+    }
+
+    function resize() {
+      if (!canvas || !ctx) return;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function spawnFirework(W, H, immediate) {
+      const palettes = [['#fef08a', '#f59e0b'], ['#7dd3fc', '#38bdf8'], ['#fda4af', '#f43f5e'], ['#ffffff', '#fde047']];
+      const pal = palettes[Math.floor(Math.random() * palettes.length)];
+      const tx = W * (0.14 + Math.random() * 0.72);
+      const ty = H * (0.16 + Math.random() * 0.32);
+      if (immediate) {
+        const count = 16;
+        const sparks = [];
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+          const spd = 60 + Math.random() * 100;
+          sparks.push({ x: tx, y: ty, px: tx, py: ty, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.2 + Math.random() * 0.25, maxLife: 1.15 + Math.random() * 0.35, col: pal[i % 2] });
+        }
+        bursts.push({ state: 'exploded', sparks });
+      } else {
+        bursts.push({ state: 'rocket', x: tx + (Math.random() - 0.5) * 70, y: H + 10, tx, ty, vy: -(340 + Math.random() * 110), pal });
+      }
+    }
+
+    function createItem(season, layer, randomPos) {
+      const W = w || window.innerWidth, H = h || window.innerHeight;
+      const p = {
+        layer,
+        x: Math.random() * W,
+        y: randomPos ? Math.random() * H : -24,
+        phase: Math.random() * Math.PI * 2,
+        angle: Math.random() * Math.PI * 2,
+        pitch: Math.random() * Math.PI * 2,
+        pitchSpd: 1.3 + Math.random() * 1.6,
+        spin: (Math.random() - 0.5) * 1.0,
+        swayAmp: 10 + Math.random() * 14,
+        swayFreq: 0.5 + Math.random() * 0.7,
+        vx: (Math.random() - 0.45) * 14,
+        vy: 20 + Math.random() * 18,
+        size: layer === 0 ? 3.8 + Math.random() * 2.4 : layer === 2 ? 14 + Math.random() * 9 : 7.5 + Math.random() * 4.5,
+        alpha: layer === 0 ? 0.28 : layer === 2 ? 0.18 : 0.62 + Math.random() * 0.2,
+        kind: layer === 0 ? 'far' : layer === 2 ? 'bokeh' : (Math.random() < 0.35 ? 'special' : 'mid'),
+        colorIdx: Math.random() < 0.5 ? 0 : 1,
+        role: season
+      };
+      if (season === 'midautumn') {
+        const isFirefly = layer === 0 || (layer === 1 && Math.random() < 0.55);
+        p.role = isFirefly ? 'firefly' : 'lantern';
+        p.size = isFirefly ? 3.2 + Math.random() * 2.2 : (layer === 2 ? 20 + Math.random() * 8 : 13 + Math.random() * 5);
+        p.vy = isFirefly ? -(7 + Math.random() * 11) : -(15 + Math.random() * 15);
+        p.y = randomPos ? Math.random() * H : H + 30;
+        p.swayAmp = isFirefly ? 22 + Math.random() * 18 : 8 + Math.random() * 8;
+      } else if (season === 'hungkings') {
+        p.role = 'templedust';
+        p.y = randomPos ? Math.random() * H : H + 24;
+        p.vy = -(10 + Math.random() * 14);
+        p.vx = (Math.random() - 0.5) * 8;
+        p.size = layer === 2 ? 13 + Math.random() * 9 : 4 + Math.random() * 4;
+        p.alpha = layer === 2 ? 0.15 : 0.48;
+      } else if (season === 'halloween') {
+        p.role = (layer === 1 && Math.random() < 0.22) ? 'bat' : (layer === 2 ? 'fog' : 'ember');
+        if (p.role === 'bat') {
+          p.x = randomPos ? Math.random() * W : -36;
+          p.y = H * (0.12 + Math.random() * 0.42);
+          p.vx = (Math.random() < 0.5 ? 1 : -1) * (50 + Math.random() * 34);
+          if (p.vx < 0 && !randomPos) p.x = W + 36;
+          p.vy = (Math.random() - 0.5) * 12;
+          p.size = 12 + Math.random() * 5;
+        } else if (p.role === 'fog') {
+          p.y = H * (0.64 + Math.random() * 0.32);
+          p.vx = (Math.random() - 0.5) * 12;
+          p.vy = -(3 + Math.random() * 4);
+          p.size = 40 + Math.random() * 28;
+        } else {
+          p.y = randomPos ? Math.random() * H : H + 20;
+          p.vy = -(22 + Math.random() * 20);
+          p.size = 2.4 + Math.random() * 2.4;
+        }
+      } else if (season === 'reunification') {
+        p.role = 'confetti';
+        p.vy = 30 + Math.random() * 30;
+        p.size = 7.5 + Math.random() * 4.5;
+      } else if (season === 'nationalday') {
+        p.role = layer === 2 ? 'starburst' : 'lotuspetal';
+        p.y = randomPos ? Math.random() * H : H + 26;
+        p.vy = p.role === 'starburst' ? -(8 + Math.random() * 8) : -(17 + Math.random() * 17);
+        p.size = p.role === 'starburst' ? 12 + Math.random() * 7 : 7.5 + Math.random() * 4;
+      } else if (season === 'tet' || season === 'valentine') {
+        p.role = (season === 'valentine' && layer === 2) ? 'heartbokeh' : season;
+        if (p.role === 'heartbokeh') {
+          p.y = randomPos ? Math.random() * H : H + 24;
+          p.vy = -(15 + Math.random() * 13);
+          p.size = 11 + Math.random() * 6;
+        } else {
+          p.vy = 20 + Math.random() * 18;
+          p.size = layer === 1 && Math.random() < 0.32 ? 10.5 + Math.random() * 4 : 7.5 + Math.random() * 3.5;
+        }
+      }
+      return p;
+    }
+
+    function populate(season) {
+      flakes.length = 0;
+      bursts.length = 0;
+      fwTimer = 0;
+      const W = w || window.innerWidth, H = h || window.innerHeight;
+      if (season === 'newyear') {
+        spawnFirework(W, H, true);
+        spawnFirework(W, H, true);
+        return;
+      }
+      const total = season === 'hungkings' ? 12 : 22;
+      const farC = Math.round(total * 0.42);
+      const bokehC = Math.max(2, Math.round(total * 0.16));
+      const midC = Math.max(0, total - farC - bokehC);
+      for (let i = 0; i < farC; i++) flakes.push(createItem(season, 0, true));
+      for (let i = 0; i < midC; i++) flakes.push(createItem(season, 1, true));
+      for (let i = 0; i < bokehC; i++) flakes.push(createItem(season, 2, true));
+    }
+
+    function drawFrame(dt, t, season) {
+      if (season === 'newyear') {
+        fwTimer -= dt;
+        if (fwTimer <= 0 && bursts.length < 3) {
+          spawnFirework(w, h, false);
+          fwTimer = 1.75;
+        }
+        for (let bi = bursts.length - 1; bi >= 0; bi--) {
+          const b = bursts[bi];
+          if (b.state === 'rocket') {
+            const py = b.y;
+            b.y += b.vy * dt;
+            ctx.save();
+            ctx.strokeStyle = b.pal[0];
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath(); ctx.moveTo(b.x, py); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.restore();
+            if (b.y <= b.ty) {
+              const cnt = 18;
+              b.state = 'exploded';
+              b.sparks = [];
+              for (let i = 0; i < cnt; i++) {
+                const ang = (i / cnt) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+                const spd = 60 + Math.random() * 100;
+                b.sparks.push({ x: b.x, y: b.y, px: b.x, py: b.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0, maxLife: 1.1 + Math.random() * 0.4, col: b.pal[i % 2] });
+              }
+            }
+          } else {
+            let alive = 0;
+            for (const sp of b.sparks) {
+              sp.life += dt;
+              if (sp.life >= sp.maxLife) continue;
+              alive++;
+              sp.px = sp.x; sp.py = sp.y;
+              sp.vx *= Math.pow(0.28, dt);
+              sp.vy = sp.vy * Math.pow(0.32, dt) + 90 * dt;
+              sp.x += sp.vx * dt;
+              sp.y += sp.vy * dt;
+              const fade = 1 - sp.life / sp.maxLife;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, fade * 0.86);
+              ctx.strokeStyle = sp.col;
+              ctx.lineWidth = 1.8 * fade + 0.5;
+              ctx.beginPath(); ctx.moveTo(sp.px, sp.py); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.arc(sp.x, sp.y, 1.3 * fade + 0.3, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+            }
+            if (!alive) bursts.splice(bi, 1);
+          }
+        }
+        return;
+      }
+
+      const windBase = Math.sin(t * 0.28) * 12 + Math.sin(t * 0.72 + 1.1) * 5;
+      for (const f of flakes) {
+        const flutter = Math.sin(t * f.swayFreq + f.phase) * f.swayAmp;
+        f.x += (f.vx + (f.role === 'bat' ? 0 : windBase * 0.6 + flutter)) * dt;
+        f.y += f.vy * dt;
+        f.angle += f.spin * dt;
+        f.pitch += f.pitchSpd * dt;
+
+        if (f.role === 'bat') {
+          if (f.vx > 0 && f.x > w + 40) { f.x = -40; f.y = h * (0.12 + Math.random() * 0.4); }
+          else if (f.vx < 0 && f.x < -40) { f.x = w + 40; f.y = h * (0.12 + Math.random() * 0.4); }
+        } else {
+          if (f.vy >= 0 && f.y > h + 30) { f.y = -24; f.x = Math.random() * w; }
+          else if (f.vy < 0 && f.y < -40) { f.y = h + 30; f.x = Math.random() * w; }
+          if (f.x > w + 40) f.x = -35; else if (f.x < -40) f.x = w + 35;
+        }
+
+        const shimmer = 0.75 + 0.25 * Math.sin(t * 2.4 + f.phase);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, f.alpha * shimmer));
+
+        if (season === 'christmas') {
+          const sp = snowSprites[f.kind] || snowSprites.mid;
+          ctx.translate(f.x, f.y);
+          ctx.rotate(f.angle);
+          ctx.drawImage(sp, -f.size / 2, -f.size / 2, f.size, f.size);
+        } else if (f.role === 'lantern') {
+          ctx.translate(f.x, f.y);
+          ctx.rotate(Math.sin(t * 1.4 + f.phase) * 0.08);
+          const s = f.size;
+          const lg = ctx.createRadialGradient(0, s * 0.25, 1, 0, 0, s * 1.4);
+          lg.addColorStop(0, 'rgba(254,240,138,0.52)');
+          lg.addColorStop(0.5, 'rgba(245,158,11,0.16)');
+          lg.addColorStop(1, 'rgba(245,158,11,0)');
+          ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, 0, s * 1.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ea580c';
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.42, -s * 0.55); ctx.quadraticCurveTo(0, -s * 0.72, s * 0.42, -s * 0.55);
+          ctx.lineTo(s * 0.26, s * 0.52); ctx.lineTo(-s * 0.26, s * 0.52); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.arc(0, s * 0.28, s * 0.16, 0, Math.PI * 2); ctx.fill();
+        } else if (f.role === 'firefly') {
+          const pulse = 0.45 + 0.55 * Math.max(0, Math.sin(t * 4 + f.phase));
+          ctx.globalAlpha = pulse * 0.85;
+          const fg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.size * 3.2);
+          fg.addColorStop(0, '#fef9c3'); fg.addColorStop(0.35, 'rgba(250,204,21,0.5)'); fg.addColorStop(1, 'rgba(250,204,21,0)');
+          ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(f.x, f.y, f.size * 3.2, 0, Math.PI * 2); ctx.fill();
+        } else if (f.role === 'templedust') {
+          const tg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.size * 2.2);
+          tg.addColorStop(0, '#fde68a'); tg.addColorStop(0.45, 'rgba(217,119,6,0.35)'); tg.addColorStop(1, 'rgba(217,119,6,0)');
+          ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(f.x, f.y, f.size * 2.2, 0, Math.PI * 2); ctx.fill();
+        } else if (f.role === 'bat') {
+          ctx.translate(f.x, f.y); if (f.vx < 0) ctx.scale(-1, 1);
+          const flap = Math.sin(t * 11 + f.phase) * 0.55;
+          ctx.fillStyle = '#0f051d'; ctx.strokeStyle = 'rgba(249,115,22,0.5)'; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.moveTo(0, -2);
+          ctx.quadraticCurveTo(-f.size * 0.55, -f.size * (0.4 + flap), -f.size, -f.size * flap * 0.5);
+          ctx.quadraticCurveTo(-f.size * 0.45, f.size * 0.2, 0, f.size * 0.25);
+          ctx.quadraticCurveTo(f.size * 0.45, f.size * 0.2, f.size, -f.size * flap * 0.5);
+          ctx.quadraticCurveTo(f.size * 0.55, -f.size * (0.4 + flap), 0, -2);
+          ctx.fill(); ctx.stroke();
+        } else if (f.role === 'fog') {
+          const mg = ctx.createRadialGradient(f.x, f.y, 4, f.x, f.y, f.size);
+          mg.addColorStop(0, 'rgba(139,92,246,0.14)'); mg.addColorStop(1, 'rgba(139,92,246,0)');
+          ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2); ctx.fill();
+        } else if (f.role === 'ember') {
+          ctx.fillStyle = f.colorIdx ? '#fb923c' : '#fef08a';
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.size * 0.55, 0, Math.PI * 2); ctx.fill();
+        } else if (f.role === 'confetti') {
+          ctx.translate(f.x, f.y); ctx.rotate(f.angle); ctx.scale(Math.cos(f.pitch), 1);
+          ctx.fillStyle = f.colorIdx ? '#fde047' : '#ef4444';
+          ctx.fillRect(-f.size * 0.5, -f.size * 0.24, f.size, f.size * 0.48);
+        } else if (f.role === 'lotuspetal') {
+          ctx.translate(f.x, f.y); ctx.rotate(f.angle);
+          ctx.fillStyle = f.colorIdx ? '#fef08a' : '#fda4af';
+          ctx.beginPath(); ctx.moveTo(0, -f.size);
+          ctx.quadraticCurveTo(f.size * 0.65, 0, 0, f.size * 0.8);
+          ctx.quadraticCurveTo(-f.size * 0.65, 0, 0, -f.size); ctx.fill();
+        } else if (f.role === 'starburst') {
+          ctx.translate(f.x, f.y); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.3;
+          for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, -f.size * 0.42); ctx.lineTo(0, f.size * 0.42); ctx.stroke(); }
+        } else if (f.role === 'heartbokeh') {
+          ctx.translate(f.x, f.y); const s = f.size * 0.55;
+          ctx.fillStyle = 'rgba(251,113,133,0.4)';
+          ctx.beginPath(); ctx.moveTo(0, s * 0.8);
+          ctx.bezierCurveTo(-s, s * 0.1, -s, -s * 0.8, 0, -s * 0.35);
+          ctx.bezierCurveTo(s, -s * 0.8, s, s * 0.1, 0, s * 0.8); ctx.fill();
+        } else {
+          ctx.translate(f.x, f.y); ctx.rotate(f.angle);
+          ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(f.pitch)));
+          if (season === 'tet' && f.kind === 'special') {
+            ctx.fillStyle = f.colorIdx ? '#fde047' : '#fda4af';
+            for (let k = 0; k < 5; k++) {
+              ctx.rotate((Math.PI * 2) / 5);
+              ctx.beginPath(); ctx.ellipse(0, -f.size * 0.42, f.size * 0.22, f.size * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = season === 'valentine' ? (f.colorIdx ? '#fb7185' : '#e11d48') : (f.colorIdx ? '#fef08a' : '#fda4af');
+            ctx.beginPath(); ctx.ellipse(0, 0, f.size * 0.36, f.size * 0.68, 0.2, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    function tick(now) {
+      rafId = 0;
+      const season = getActiveSeason();
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!season || document.hidden || isUiOverlayBlocking() || reducedMotion) {
+        if (canvas) canvas.classList.add('is-hidden');
+        if (ctx) ctx.clearRect(0, 0, w, h);
+        return;
+      }
+      if (canvas) canvas.classList.remove('is-hidden');
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      ctx.clearRect(0, 0, w, h);
+      drawFrame(dt, now * 0.001, season);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function sync() {
+      ensureCanvas();
+      const season = getActiveSeason();
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!season || isUiOverlayBlocking() || reducedMotion) {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (canvas) canvas.classList.add('is-hidden');
+        if (ctx) ctx.clearRect(0, 0, w, h);
+        if (!season) { flakes.length = 0; bursts.length = 0; lastSeason = ''; }
+        return;
+      }
+      if (canvas) canvas.classList.remove('is-hidden');
+      if (lastSeason !== season || (season !== 'newyear' && flakes.length === 0)) {
+        lastSeason = season;
+        populate(season);
+      }
+      if (!rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    return { sync };
+  })();
+
+  function syncSeasonalParticles() {
+    SeasonalParticles.sync();
+  }
+
+  function mountLoopCarousel(gridEl, opts = {}) {
+    if (!gridEl || gridEl.dataset.mfLoopBusy === '1') return;
+    if (gridEl.querySelector(':scope > .mf-loop-shell')) return;
+    const cards = Array.from(gridEl.querySelectorAll(':scope > .movie-card'));
+    if (!cards.length) return;
+    if (opts.expanded) {
+      gridEl.classList.remove('mf-loop-active');
+      return;
+    }
+
+    gridEl.dataset.mfLoopBusy = '1';
+    try {
+      const n = cards.length;
+      const shell = document.createElement('div');
+      shell.className = 'mf-loop-shell';
+      const viewport = document.createElement('div');
+      viewport.className = 'mf-loop-viewport';
+      const track = document.createElement('div');
+      track.className = 'mf-loop-track';
+
+      const canLoop = n >= 2;
+      const cloneCount = canLoop ? Math.min(Math.max(n, 6), 8) : 0;
+      const headClones = [];
+      const tailClones = [];
+      if (canLoop) {
+        for (let i = 0; i < cloneCount; i++) {
+          const srcHead = cards[(((i - cloneCount) % n) + n) % n];
+          const ch = srcHead.cloneNode(true);
+          ch.setAttribute('data-mf-clone', '1');
+          headClones.push(ch);
+
+          const srcTail = cards[i % n];
+          const ct = srcTail.cloneNode(true);
+          ct.setAttribute('data-mf-clone', '1');
+          tailClones.push(ct);
+        }
+      }
+
+      headClones.forEach(el => track.appendChild(el));
+      cards.forEach(el => track.appendChild(el));
+      tailClones.forEach(el => track.appendChild(el));
+      viewport.appendChild(track);
+      shell.appendChild(viewport);
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'mf-loop-arrow is-prev';
+      prevBtn.setAttribute('aria-label', 'Trước');
+      prevBtn.title = 'Trước';
+      prevBtn.innerHTML = svgIcon('chevLeft', 16);
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'mf-loop-arrow is-next';
+      nextBtn.setAttribute('aria-label', 'Tiếp');
+      nextBtn.title = 'Tiếp';
+      nextBtn.innerHTML = svgIcon('chevRight', 16);
+
+      if (canLoop) {
+        shell.appendChild(prevBtn);
+        shell.appendChild(nextBtn);
+      }
+
+      gridEl.innerHTML = '';
+      gridEl.classList.add('mf-loop-active');
+      gridEl.appendChild(shell);
+
+      let idx = 0;
+      let animTimer = null;
+
+      const getStride = () => {
+        const items = track.children;
+        if (items.length >= 2) {
+          const delta = items[1].offsetLeft - items[0].offsetLeft;
+          if (delta > 0) return delta;
+        }
+        const first = items[0];
+        return first ? (first.offsetWidth + 12) : 160;
+      };
+
+      const applyPos = (pos, animate) => {
+        const stride = getStride();
+        track.style.transition = animate ? 'transform 0.44s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+        track.style.transform = `translate3d(${-((cloneCount + pos) * stride)}px, 0, 0)`;
+        if (!animate) void track.offsetHeight;
+      };
+
+      const normalize = () => {
+        if (animTimer) { clearTimeout(animTimer); animTimer = null; }
+        idx = ((idx % n) + n) % n;
+        applyPos(idx, false);
+      };
+
+      const stepBy = (delta) => {
+        if (!canLoop) return;
+        if (idx < 0 || idx >= n) normalize();
+        idx += delta;
+        applyPos(idx, true);
+        if (animTimer) clearTimeout(animTimer);
+        animTimer = setTimeout(() => {
+          if (idx < 0 || idx >= n) normalize();
+        }, 470);
+      };
+
+      track.addEventListener('transitionend', (ev) => {
+        if (ev.target !== track || ev.propertyName !== 'transform') return;
+        if (idx < 0 || idx >= n) normalize();
+      });
+
+      const getStepSize = () => {
+        const w = window.innerWidth;
+        if (w >= 1100) return Math.min(2, Math.max(1, n - 1));
+        return 1;
+      };
+
+      prevBtn.addEventListener('click', (e) => { e.stopPropagation(); stepBy(-getStepSize()); });
+      nextBtn.addEventListener('click', (e) => { e.stopPropagation(); stepBy(getStepSize()); });
+
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => {
+          if (!document.body.contains(shell)) { ro.disconnect(); return; }
+          applyPos(((idx % n) + n) % n, false);
+        });
+        ro.observe(viewport);
+      }
+      requestAnimationFrame(() => applyPos(0, false));
+    } finally {
+      gridEl.dataset.mfLoopBusy = '0';
+    }
+  }
+
+  function mountSeasonalCarousels() {
+    const seasonalGrid = document.getElementById('seasonalGrid');
+    if (seasonalGrid) {
+      mountLoopCarousel(seasonalGrid, { expanded: state.seasonal.expanded });
+    }
+    const recGrid = document.getElementById('recommendedGrid');
+    if (recGrid) {
+      mountLoopCarousel(recGrid, { expanded: false });
+    }
+  }
+
+  function pickRandomSeasonalMovie() {
+    const movies = (state.seasonal.movies || []).filter(m => !isBlocked(m.slug));
+    if (!movies.length) return;
+    const pool = movies.length > 1 ? movies.filter(m => m.slug !== state.seasonal.lastRandomSlug) : movies;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    if (!picked || !picked.slug) return;
+    state.seasonal.lastRandomSlug = picked.slug;
+    openDetail(picked.slug);
+  }
+
+  function seasonalBannerHtml(season, visSeasonal) {
+    const meta = SEASON_META[season];
+    if (!meta || !visSeasonal.length) return '';
+    const sceneMarkup = SEASON_SCENES_960[season] || '';
+    const maskedScene = sceneMarkup
+      ? `<defs><linearGradient id="mfBannerFadeG" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#000"/><stop offset="16%" stop-color="#fff"/><stop offset="100%" stop-color="#fff"/></linearGradient><mask id="mfBannerFadeM"><rect x="0" y="0" width="960" height="240" fill="url(#mfBannerFadeG)"/></mask></defs><g mask="url(#mfBannerFadeM)">${sceneMarkup}</g>`
+      : '';
+    const expanded = Boolean(state.seasonal.expanded);
+    return `
+      <section class="mf-seasonal-section" id="mfSeasonalSection">
+        <div class="mf-seasonal-banner-card" id="seasonalBannerCard">
+          <svg class="mf-seasonal-banner-bg" viewBox="0 0 960 240" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">${maskedScene}</svg>
+          <div class="mf-seasonal-rail-head">
+            <div>
+              <div class="mf-seasonal-badge">${esc(meta.badge)}</div>
+              <h3 class="mf-seasonal-title-row">
+                <span class="mf-seasonal-title-bar"></span>
+                <span>${esc(meta.title)}</span>
+              </h3>
+              <div class="mf-seasonal-desc">${esc(meta.desc)}</div>
+            </div>
+            <div class="mf-seasonal-actions">
+              <button type="button" class="btn-glass" id="btnSeasonalToggleAll" style="border-color:rgba(var(--accent-rgb,229,72,46),0.45)">
+                <span>${expanded ? 'Thu gọn 1 hàng' : `Xem tất cả (${visSeasonal.length})`}</span>
+              </button>
+              <button type="button" class="btn-accent" id="btnRandomSeason">
+                ${svgIcon('dice', 14)}
+                <span>${esc(meta.randomLabel)}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="movie-grid" id="seasonalGrid">${visSeasonal.map(movieCardHtml).join('')}</div>
+      </section>`;
+  }
+
   function renderDiscover() {
     const visibleHero = state.heroMovies.filter(m => !isBlocked(m.slug));
     const featured = visibleHero.slice(0, 5);
@@ -2011,6 +3057,12 @@
     if (state.category === 'all') {
       html += heroBannerHtml(featured);
 
+      const activeSeason = getActiveSeason();
+      const visSeasonal = activeSeason ? (state.seasonal.movies || []).filter(m => !isBlocked(m.slug)).slice(0, 36) : [];
+      if (activeSeason && visSeasonal.length) {
+        html += seasonalBannerHtml(activeSeason, visSeasonal);
+      }
+
       const history = state.history.filter(visibleLibraryItem);
       if (history.length > 0) {
         const histCards = history.slice(0, 12).map(h => `
@@ -2023,6 +3075,13 @@
             <div class="movie-meta">Xem tiếp</div>
           </div>`).join('');
         html += railSectionHtml('Tiếp tục xem', histCards, 'railHistory');
+      }
+
+      const visRecommended = (state.recommendedMovies || []).filter(m => !isBlocked(m.slug));
+      if (visRecommended.length > 0) {
+        html += `
+          <div class="section-hdr"><h3 class="section-title">Đề xuất cho bạn</h3></div>
+          <div class="movie-grid" id="recommendedGrid">${visRecommended.map(movieCardHtml).join('')}</div>`;
       }
 
       const rails = [
@@ -2562,6 +3621,13 @@ async function confirmSecretMode() {
         <div class="settings-section">
           <div class="settings-label">${tr('Tuỳ biến & Chẩn đoán', 'Appearance & Diagnostics')}</div>
           <div class="settings-card">
+            <div class="s-row">
+              <div>
+                <div style="font-weight:700">Tự động bật Theme Lễ Hội</div>
+                <div class="s-sub">Hiệu ứng tuyết, màu nhấn & phim theo mùa lễ hội</div>
+              </div>
+              <input type="checkbox" id="chkSeasonalTheme" ${state.seasonal.enabled ? 'checked' : ''} />
+            </div>
             <div class="s-row clickable" data-subpage="theme">
               <div>
                 <div style="font-weight:700">Giao diện & Chủ đề</div>
@@ -2951,6 +4017,7 @@ async function confirmSecretMode() {
           <div class="s-row"><span>Màu nền tuỳ chỉnh</span><input type="color" id="pickBg" value="${esc(pal.bg)}" /></div>
           <div class="s-row"><span>Màu thẻ / bề mặt</span><input type="color" id="pickSurface" value="${esc(pal.surface)}" /></div>
           <div class="s-row"><span>Ánh nền theo ảnh phim</span><input type="checkbox" id="chkAmbient" ${state.prefs.ambient?'checked':''} /></div>
+          <div class="s-row"><span>Tự động bật Theme Lễ Hội</span><input type="checkbox" id="chkSeasonalThemeSub" ${state.seasonal.enabled ? 'checked' : ''} /></div>
           ${state.user ? `<div class="s-row clickable" id="btnSyncTheme"><span style="display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:700">${svgIcon('cloudUp', 15)}<span>Đồng bộ lên tài khoản</span></span></div>` : ''}
         </div>
       </div>`;
@@ -3370,6 +4437,7 @@ async function confirmSecretMode() {
 
     cancelPrefetchMovie();
     document.body.classList.add('player-open');
+    syncSeasonalParticles();
     root.innerHTML = `
       <div class="player-overlay" id="playerOverlay">
         <div id="playerStage" class="player-stage">
@@ -4284,6 +5352,7 @@ async function confirmSecretMode() {
       playerCtrl._setActive(null);
       root.innerHTML = '';
       document.body.classList.remove('player-open');
+      syncSeasonalParticles();
       if (state.detailSlug) render();
     }
 
@@ -5194,6 +6263,11 @@ async function confirmSecretMode() {
       mc.innerHTML = renderSettings();
     }
     bindDynamicEvents();
+    requestAnimationFrame(() => {
+      mountSeasonalCarousels();
+      mountSeasonalOrnaments();
+      syncSeasonalParticles();
+    });
     if (isMonitorVisible()) {
       drawChart('canvasNetSpeed', state.monitor.dlSeries, state.monitor.ulSeries, '#30D158', '#0A84FF');
       drawChart('canvasPingLoad', state.monitor.pingSeries, state.monitor.serverCpuSeries, '#FF9F0A', '#FA2D48');
@@ -5243,6 +6317,13 @@ async function confirmSecretMode() {
 
     const btnMoreDisc = document.getElementById('btnLoadMoreDiscover');
     if (btnMoreDisc) btnMoreDisc.onclick = loadMoreDiscover;
+    const btnSeasonalToggle = document.getElementById('btnSeasonalToggleAll');
+    if (btnSeasonalToggle) btnSeasonalToggle.onclick = () => {
+      state.seasonal.expanded = !state.seasonal.expanded;
+      render();
+    };
+    const btnRandomSeason = document.getElementById('btnRandomSeason');
+    if (btnRandomSeason) btnRandomSeason.onclick = pickRandomSeasonalMovie;
     const btnMoreCat = document.getElementById('btnLoadMoreCat');
     if (btnMoreCat) btnMoreCat.onclick = loadMoreCategory;
     const btnMoreSearch = document.getElementById('btnLoadMoreSearch');
@@ -5584,6 +6665,19 @@ async function confirmSecretMode() {
     bindChk('chkAutoAds', 'autoCutAds');
     bindChk('chkAutoNext', 'autoNext');
     bindChk('chkAmbient', 'ambient', () => render());
+    const bindSeasonalChk = (id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.onchange = () => {
+        state.seasonal.enabled = el.checked;
+        try { localStorage.setItem(LS_SEASONAL_ENABLED, state.seasonal.enabled ? '1' : '0'); } catch {}
+        applyTheme();
+        syncSeasonalParticles();
+        render();
+      };
+    };
+    bindSeasonalChk('chkSeasonalTheme');
+    bindSeasonalChk('chkSeasonalThemeSub');
     const selIntro = document.getElementById('selIntroSkip');
     if (selIntro) selIntro.onchange = () => { state.prefs.introSkip = selIntro.value; savePrefs(); };
     const selCols = document.getElementById('selPhoneCols');
@@ -5602,6 +6696,8 @@ async function confirmSecretMode() {
         subColor: '#ffffff',
         subFont: ''
       });
+      state.seasonal.enabled = true;
+      try { localStorage.setItem(LS_SEASONAL_ENABLED, '1'); } catch {}
       savePrefs(); toast('Đã đặt lại mặc định'); render();
     };
     const btnChkUpd = document.getElementById('btnCheckUpdates');
@@ -6271,8 +7367,22 @@ async function confirmSecretMode() {
       const was = isDesktopLayout();
       syncDesktopChrome();
       if (was !== isDesktopLayout()) render();
+      else mountSeasonalOrnaments();
     });
   }, { passive: true });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncSeasonalParticles();
+  });
+
+  const modalRootObsEl = document.getElementById('modalRoot');
+  if (modalRootObsEl) {
+    new MutationObserver(() => syncSeasonalParticles()).observe(modalRootObsEl, { childList: true });
+  }
+  const playerRootObsEl = document.getElementById('playerRoot');
+  if (playerRootObsEl) {
+    new MutationObserver(() => syncSeasonalParticles()).observe(playerRootObsEl, { childList: true });
+  }
 
   applyTheme();
   restoreSavedCustomFonts();

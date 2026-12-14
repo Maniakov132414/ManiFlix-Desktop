@@ -29,11 +29,11 @@ final class UpdateManager: ObservableObject {
     private let versionEndpoint = "https://phim.maniakov.bond/api/desktop/version"
 
     static var currentVersionString: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.3.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.3.1"
     }
 
     static var currentBuildString: String {
-        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "330"
+        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "331"
     }
 
     private init() {}

@@ -27,6 +27,7 @@ struct ManiFlixMacApp: App {
     @StateObject private var appState = AppState.shared
     @StateObject private var prefs = AppPreferences.shared
     @StateObject private var updateManager = UpdateManager.shared
+    @StateObject private var seasonalManager = SeasonalThemeManager.shared
 
     init() {
         CustomFontManager.shared.registerSavedFonts()
@@ -42,7 +43,8 @@ struct ManiFlixMacApp: App {
                     async let updateTask: Void = updateManager.checkForUpdates(manual: false)
                     async let annTask: Void = appState.checkActiveAnnouncement()
                     async let iconTask: Void = appState.refreshSeasonalAppIcon()
-                    _ = await (sessionTask, updateTask, annTask, iconTask)
+                    async let seasonalTask: Void = seasonalManager.refresh()
+                    _ = await (sessionTask, updateTask, annTask, iconTask, seasonalTask)
                 }
                 .sheet(isPresented: $appState.showAuthSheet) { AuthSheetView() }
                 .sheet(isPresented: $updateManager.showUpdateSheet) { UpdatePromptView() }

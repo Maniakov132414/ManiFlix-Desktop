@@ -97,10 +97,12 @@ struct MoviePosterCard: View {
 struct DiscoverView: View {
     @ObservedObject private var prefs = AppPreferences.shared
     @ObservedObject private var appState = AppState.shared
+    @ObservedObject private var seasonalManager = SeasonalThemeManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var containerWidth: CGFloat = 1000
     @State private var heroMovies: [MovieItem] = []
+    @State private var recommendedMovies: [MovieItem] = []
     @State private var seriesMovies: [MovieItem] = []
     @State private var singleMovies: [MovieItem] = []
     @State private var animeMovies: [MovieItem] = []
@@ -117,8 +119,12 @@ struct DiscoverView: View {
     @State private var hasMoreFilter = true
     @State private var startingHeroPlaySlug: String?
     @State private var errorMsg: String?
+    @State private var isSeasonalExpanded = false
+    @State private var randomSeasonalPicked: MovieItem?
 
     private var visibleHero: [MovieItem] { heroMovies.filter { !appState.isBlocked(slug: $0.slug) } }
+    private var visibleSeasonal: [MovieItem] { seasonalManager.seasonalMovies.filter { !appState.isBlocked(slug: $0.slug) } }
+    private var visibleRecommended: [MovieItem] { recommendedMovies.filter { !appState.isBlocked(slug: $0.slug) } }
     private var visibleFiltered: [MovieItem] { filteredMovies.filter { !appState.isBlocked(slug: $0.slug) } }
     private var visibleSeries: [MovieItem] { (seriesMovies.isEmpty ? Array(heroMovies.prefix(12)) : seriesMovies).filter { !appState.isBlocked(slug: $0.slug) } }
     private var visibleSingle: [MovieItem] { (singleMovies.isEmpty ? Array(heroMovies.dropFirst(4).prefix(12)) : singleMovies).filter { !appState.isBlocked(slug: $0.slug) } }
@@ -175,7 +181,27 @@ struct DiscoverView: View {
                                     .frame(height: isCompactPhone ? 280 : 340).padding(.horizontal, 18)
                             }
 
+                            if !visibleSeasonal.isEmpty, let meta = seasonalManager.activeMeta {
+                                seasonalSection(meta: meta, items: visibleSeasonal)
+                            }
+
                             if !appState.visibleHistory.isEmpty { continueWatchingRail }
+
+                            if !visibleRecommended.isEmpty {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text("Đề xuất cho bạn")
+                                        .font(.system(size: 18, weight: .bold))
+                                        .foregroundColor(ManiFlixTheme.primaryText(colorScheme))
+                                        .padding(.horizontal, 18)
+
+                                    InfiniteLoopMovieRow(
+                                        items: visibleRecommended,
+                                        cardWidth: isCompactPhone ? 118 : 144,
+                                        isCompact: isCompactPhone
+                                    )
+                                }
+                            }
+
                             horizontalRail(title: "Phim bộ mới", items: visibleSeries)
                             horizontalRail(title: "Phim lẻ tuyển chọn", items: visibleSingle)
                             horizontalRail(title: "Hoạt hình & Anime", items: visibleAnime)
@@ -204,11 +230,25 @@ struct DiscoverView: View {
                 .padding(.top, 10)
                 .padding(.bottom, isCompactPhone ? 94 : 32)
             }
+
+            if let season = seasonalManager.activeSeason, !appState.isPlayerPresented {
+                SeasonalParticlesOverlay(season: season, paused: appState.isPlayerPresented)
+                    .ignoresSafeArea()
+            }
         }
         .readContainerWidth($containerWidth)
         .navigationTitle("Trang chủ")
+        .navigationDestination(isPresented: Binding(
+            get: { randomSeasonalPicked != nil },
+            set: { if !$0 { randomSeasonalPicked = nil } }
+        )) {
+            if let mv = randomSeasonalPicked {
+                MovieDetailView(slug: mv.slug, seedMovie: mv)
+            }
+        }
         .task {
             if heroMovies.isEmpty { await loadAll() }
+            if !seasonalManager.isLoaded { await seasonalManager.refresh() }
         }
     }
 
@@ -320,6 +360,20 @@ struct DiscoverView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(startingHeroPlaySlug != nil)
+                    .overlay(alignment: .top) {
+                        if seasonalManager.activeSeason == .christmas {
+                            SeasonalSnowCapView(
+                                slotSeed: "btn-watch-now",
+                                height: 14,
+                                baseY: 7.5,
+                                moundAmp: 3.2,
+                                showIcicles: false,
+                                isHeroStyle: false
+                            )
+                            .padding(.horizontal, 8)
+                            .offset(y: -5)
+                        }
+                    }
 
                     NavigationLink(destination: MovieDetailView(slug: movie.slug, seedMovie: movie)) {
                         HStack(spacing: 5) {
@@ -392,8 +446,59 @@ struct DiscoverView: View {
                 .frame(maxHeight: .infinity, alignment: .center)
             }
         }
+        .overlay(alignment: .top) {
+            if seasonalManager.activeSeason == .christmas {
+                SeasonalSnowCapView(
+                    slotSeed: "hero-banner",
+                    height: 30,
+                    baseY: 7.5,
+                    moundAmp: 4.5,
+                    showIcicles: true,
+                    isHeroStyle: true
+                )
+                .padding(.horizontal, 14)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+        }
         .padding(.horizontal, 18)
         .shadow(color: Color.black.opacity(0.35), radius: 18, x: 0, y: 10)
+    }
+
+    @ViewBuilder
+    private func seasonalSection(meta: SeasonMeta, items: [MovieItem]) -> some View {
+        let cols = Array(
+            repeating: GridItem(.flexible(), spacing: 12),
+            count: ManiFlixTheme.adaptiveGridColumnCount(width: containerWidth)
+        )
+        VStack(alignment: .leading, spacing: 14) {
+            SeasonalGreetingBannerView(
+                meta: meta,
+                totalCount: items.count,
+                isExpanded: $isSeasonalExpanded
+            ) {
+                if let picked = seasonalManager.pickRandomMovie(excludingBlocked: { appState.isBlocked(slug: $0) }) {
+                    randomSeasonalPicked = picked
+                }
+            }
+
+            if isSeasonalExpanded {
+                LazyVGrid(columns: cols, spacing: 16) {
+                    ForEach(items) { movie in
+                        NavigationLink(destination: MovieDetailView(slug: movie.slug, seedMovie: movie)) {
+                            MoviePosterCard(movie: movie)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 18)
+            } else {
+                InfiniteLoopMovieRow(
+                    items: items,
+                    cardWidth: isCompactPhone ? 118 : 144,
+                    isCompact: isCompactPhone
+                )
+            }
+        }
     }
 
     private var continueWatchingRail: some View {
@@ -515,6 +620,8 @@ struct DiscoverView: View {
         if heroMovies.isEmpty, let cached = await DiscoverCatalogCache.shared.load(source: source), !Task.isCancelled {
             applyCatalog(cached)
         }
+        async let seasonalTask: Void = seasonalManager.refresh()
+        async let recsTask = ManiFlixAPI.shared.fetchRecommendations()
         do {
             let catalog: DiscoverCatalogCache.Catalog
             if let boot = try? await ManiFlixAPI.shared.fetchBootstrapDiscover(),
@@ -542,6 +649,13 @@ struct DiscoverView: View {
         } catch {
             if !Task.isCancelled { errorMsg = error.localizedDescription }
         }
+        if let recRes = try? await recsTask, !Task.isCancelled {
+            var seen = Set<String>()
+            recommendedMovies = (recRes.items ?? []).filter { item in
+                !item.slug.isEmpty && seen.insert(item.slug).inserted
+            }
+        }
+        _ = await seasonalTask
     }
 
     private func applyCatalog(_ catalog: DiscoverCatalogCache.Catalog) {

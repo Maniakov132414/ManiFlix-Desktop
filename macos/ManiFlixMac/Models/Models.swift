@@ -902,3 +902,22 @@ struct RandomMovieResponse: Codable {
     let movie: MovieItem?
     let error: String?
 }
+
+struct RecommendationsResponse: Codable {
+    let items: [MovieItem]?
+    let personalized: Bool?
+    let success: Bool?
+}
+
+struct SeasonalThemeResponse: Codable {
+    let ok: Bool?
+    let activeSeason: String?
+    let autoSeason: String?
+    let mode: String?
+    let christmasPalette: String?
+    let effectiveChristmasPalette: String?
+    let annualEdition: Int?
+    let customIconUrl: String?
+    let iconUrl: String?
+    let movies: [MovieItem]?
+}

@@ -3,6 +3,7 @@ import SwiftUI
 struct ThemeSettingsView: View {
     @ObservedObject private var prefs = AppPreferences.shared
     @ObservedObject private var appState = AppState.shared
+    @ObservedObject private var seasonalManager = SeasonalThemeManager.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var isSyncing = false
 
@@ -81,6 +82,8 @@ struct ThemeSettingsView: View {
                     }
 
                     Toggle("Ánh nền theo ảnh phim", isOn: $prefs.ambientArtworkEnabled)
+
+                    Toggle("Tự động bật Theme Lễ Hội", isOn: $seasonalManager.seasonalThemeEnabled)
 
                     Picker("Số cột Chế độ Điện thoại", selection: $prefs.gridColumnsPhone) {
                         Text("2 cột").tag(2)

@@ -4,6 +4,7 @@ struct SettingsView: View {
     @ObservedObject private var prefs = AppPreferences.shared
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var updateManager = UpdateManager.shared
+    @ObservedObject private var seasonalManager = SeasonalThemeManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
     @AppStorage("mf.secretSettingsOpens") private var secretSettingsOpens = 0
@@ -76,6 +77,7 @@ struct SettingsView: View {
             }
 
             Section("Tuỳ biến & Chẩn đoán") {
+                Toggle("Tự động bật Theme Lễ Hội", isOn: $seasonalManager.seasonalThemeEnabled)
                 NavigationLink(destination: ThemeSettingsView()) {
                     HStack {
                         Label("Giao diện & Chủ đề", systemImage: "paintpalette")
