@@ -43,7 +43,29 @@ struct MovieDetailView: View {
                         ProgressView().tint(prefs.currentAccentColor).frame(maxWidth: .infinity).padding(.vertical, 32)
                     } else if let err = errorMsg {
                         headerBanner
-                        Text(err).font(.subheadline).foregroundColor(ManiFlixTheme.secondaryText(colorScheme)).padding(.horizontal, 18)
+                        VStack(spacing: 12) {
+                            Image(systemName: "wifi.exclamationmark")
+                                .font(.title2)
+                                .foregroundColor(ManiFlixTheme.secondaryText(colorScheme))
+                            Text(err)
+                                .font(.subheadline)
+                                .foregroundColor(ManiFlixTheme.secondaryText(colorScheme))
+                                .multilineTextAlignment(.center)
+                            Button {
+                                Task { await loadDetail() }
+                            } label: {
+                                Label(prefs.tr("Thử lại", "Retry"), systemImage: "arrow.clockwise")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 8)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(prefs.currentAccentColor)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(20)
+                        .adaptiveGlassCard(cornerRadius: 14)
+                        .padding(.horizontal, 18)
                     } else if let movie = detail {
                         if isTwoPane {
                             HStack(alignment: .top, spacing: 28) {
@@ -80,6 +102,20 @@ struct MovieDetailView: View {
                             }
                             .padding(.horizontal, 16)
                         }
+                    } else {
+                        headerBanner
+                        VStack(spacing: 12) {
+                            Text(prefs.tr("Không tìm thấy thông tin phim.", "Movie details unavailable."))
+                                .font(.subheadline)
+                                .foregroundColor(ManiFlixTheme.secondaryText(colorScheme))
+                            Button(prefs.tr("Thử lại", "Retry")) {
+                                Task { await loadDetail() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(prefs.currentAccentColor)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 28)
                     }
                 }
                 .padding(.bottom, containerWidth < 700 ? 94 : 32)
@@ -539,29 +575,82 @@ struct MovieDetailView: View {
     }
 
     private func loadDetail() async {
-        isLoading = true; errorMsg = nil
-        communityLikes = 0; userLiked = false; comments = []
+        isLoading = true
+        errorMsg = nil
+        detail = nil
+        servers = []
+        franchiseMeta = nil
+        franchiseSeasons = []
+        relatedMovies = []
+        communityLikes = 0
+        userLiked = false
+        comments = []
+        selectedServerIdx = 0
+        episodeSearchQuery = ""
+
         do {
             let res = try await ManiFlixAPI.shared.fetchMovieDetail(slug: slug)
-            self.detail = res.movie
+            guard !Task.isCancelled else { return }
+            guard let movie = res.movie else {
+                self.errorMsg = prefs.tr("Không tìm thấy thông tin phim.", "Movie details unavailable.")
+                self.isLoading = false
+                return
+            }
+
+            self.detail = movie
             self.servers = res.episodes ?? []
+            self.isLoading = false
+
+            let currentSlug = slug
             let tok = appState.authToken.isEmpty ? nil : appState.authToken
-            if let comm = try? await ManiFlixAPI.shared.fetchMovieCommunity(slug: slug, token: tok) {
-                self.communityLikes = comm.likes ?? 0
-                self.userLiked = comm.userLiked ?? false
-                self.comments = comm.comments ?? []
+            let gSlug = movie.category?.first?.slug
+
+            enum SecondaryFetchResult {
+                case community(MovieCommunityResponse)
+                case franchise(FranchiseResponse)
+                case related([MovieItem])
             }
-            if let fr = try? await ManiFlixAPI.shared.fetchFranchise(slug: slug) {
-                self.franchiseMeta = fr
-                self.franchiseSeasons = TitleLocalizer.sortFranchiseSeasons(fr.seasons ?? [], baseTitle: fr.baseTitle)
-            }
-            if let gSlug = res.movie?.category?.first?.slug,
-               let rel = try? await ManiFlixAPI.shared.fetchGenre(slug: gSlug, page: 1) {
-                self.relatedMovies = Array((rel.items ?? []).filter { $0.slug != slug }.prefix(12))
+
+            await withTaskGroup(of: SecondaryFetchResult?.self) { group in
+                group.addTask {
+                    guard let comm = try? await ManiFlixAPI.shared.fetchMovieCommunity(slug: currentSlug, token: tok),
+                          !Task.isCancelled else { return nil }
+                    return .community(comm)
+                }
+                group.addTask {
+                    guard let fr = try? await ManiFlixAPI.shared.fetchFranchise(slug: currentSlug),
+                          !Task.isCancelled else { return nil }
+                    return .franchise(fr)
+                }
+                if let gSlug, !gSlug.isEmpty {
+                    group.addTask {
+                        guard let rel = try? await ManiFlixAPI.shared.fetchGenre(slug: gSlug, page: 1),
+                              !Task.isCancelled else { return nil }
+                        let filtered = Array((rel.items ?? []).filter { $0.slug != currentSlug }.prefix(12))
+                        return .related(filtered)
+                    }
+                }
+
+                for await result in group {
+                    guard !Task.isCancelled, let result else { continue }
+                    switch result {
+                    case .community(let comm):
+                        self.communityLikes = comm.likes ?? 0
+                        self.userLiked = comm.userLiked ?? false
+                        self.comments = comm.comments ?? []
+                    case .franchise(let fr):
+                        self.franchiseMeta = fr
+                        self.franchiseSeasons = TitleLocalizer.sortFranchiseSeasons(fr.seasons ?? [], baseTitle: fr.baseTitle)
+                    case .related(let items):
+                        self.relatedMovies = items
+                    }
+                }
             }
         } catch {
-            self.errorMsg = error.localizedDescription
+            if !Task.isCancelled {
+                self.errorMsg = error.localizedDescription
+                self.isLoading = false
+            }
         }
-        isLoading = false
     }
 }

@@ -204,7 +204,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 3.3.1
+          Version: 3.4.0
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +271,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v3.3.1
+    name: Publish GitHub Release v3.4.0
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -289,16 +289,16 @@ jobs:
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Publish Release v3.3.1
+      - name: Publish Release v3.4.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.3.1
-          name: ManiFlix Desktop v3.3.1
+          tag_name: v3.4.0
+          name: ManiFlix Desktop v3.4.0
           body: |
-            ## ManiFlix Desktop v3.3.1 (Build 331 — Windows, macOS, Linux & Steam Deck)
-            - Đồng bộ toàn diện giao diện Lễ Hội 9 mùa từ máy chủ (`/api/theme/seasonal`) với màu nhấn theo mùa và nút bật/tắt `"Tự động bật Theme Lễ Hội"` trong Cài đặt.
-            - Mùa Giáng Sinh: viền tuyết đọng 2x HiDPI có nhũ băng pha lê trên Hero Banner, nắp tuyết riêng trên các nút chính, cùng hiệu ứng hạt rơi nhẹ nhàng tự ẩn khi mở trình phát video.
-            - Thêm Banner Chào Mừng Lễ Hội với nút `"Random Phim Noel"` / `"Xem tất cả"` ↔ `"Thu gọn 1 hàng"`, đồng thời nâng cấp hàng Phim Lễ Hội và Đề Xuất thành băng chuyền 1 hàng cuộn vô tận (`<` / `>`).
+            ## ManiFlix Desktop v3.4.0 (Build 340 — Windows, macOS, Linux & Steam Deck)
+            - Mở trang chi tiết phim nhanh hơn: phần thông tin chính và danh sách tập hiện ra ngay, các phần liên quan tải ngầm phía sau kèm nút thử lại khi mạng chập chờn.
+            - Thêm mục Sắp chiếu (Phim Sắp Tới) trên Trang chủ và thanh điều hướng với 4 nhóm theo dõi, lọc theo Chiếu rạp / Anime / Phim bộ và sắp xếp theo độ chú ý hoặc ngày ra mắt.
+            - Xem trước trailer YouTube ngay trong cửa sổ chi tiết, đặt nhắc lịch có thông báo hệ thống trên macOS, Windows và Linux, và bấm Xem phim ngay khi phim vừa có bản phát.
             - **Bản cài đặt**: `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
           files: |
             release-assets/ManiFlix.exe

@@ -98,6 +98,7 @@ struct DiscoverView: View {
     @ObservedObject private var prefs = AppPreferences.shared
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var seasonalManager = SeasonalThemeManager.shared
+    @ObservedObject private var upcomingManager = UpcomingManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var containerWidth: CGFloat = 1000
@@ -121,6 +122,9 @@ struct DiscoverView: View {
     @State private var errorMsg: String?
     @State private var isSeasonalExpanded = false
     @State private var randomSeasonalPicked: MovieItem?
+    @State private var upcomingTypeFilter: UpcomingTypeFilter = .all
+    @State private var selectedUpcomingItem: UpcomingItem?
+    @State private var upcomingPlaySlug: String?
 
     private var visibleHero: [MovieItem] { heroMovies.filter { !appState.isBlocked(slug: $0.slug) } }
     private var visibleSeasonal: [MovieItem] { seasonalManager.seasonalMovies.filter { !appState.isBlocked(slug: $0.slug) } }
@@ -185,6 +189,10 @@ struct DiscoverView: View {
                                 seasonalSection(meta: meta, items: visibleSeasonal)
                             }
 
+                            if !upcomingManager.upcoming.isEmpty {
+                                upcomingRailSection
+                            }
+
                             if !appState.visibleHistory.isEmpty { continueWatchingRail }
 
                             if !visibleRecommended.isEmpty {
@@ -246,9 +254,23 @@ struct DiscoverView: View {
                 MovieDetailView(slug: mv.slug, seedMovie: mv)
             }
         }
+        .navigationDestination(isPresented: Binding(
+            get: { upcomingPlaySlug != nil },
+            set: { if !$0 { upcomingPlaySlug = nil } }
+        )) {
+            if let targetSlug = upcomingPlaySlug {
+                MovieDetailView(slug: targetSlug, seedMovie: nil)
+            }
+        }
+        .sheet(item: $selectedUpcomingItem) { item in
+            UpcomingDetailSheet(initialItem: item) { availSlug in
+                upcomingPlaySlug = availSlug
+            }
+        }
         .task {
             if heroMovies.isEmpty { await loadAll() }
             if !seasonalManager.isLoaded { await seasonalManager.refresh() }
+            if upcomingManager.upcoming.isEmpty { await upcomingManager.refresh() }
         }
     }
 
@@ -501,6 +523,94 @@ struct DiscoverView: View {
         }
     }
 
+    private var upcomingRailSection: some View {
+        let filteredUpcoming: [UpcomingItem] = {
+            let list = upcomingManager.upcoming
+            if upcomingTypeFilter == .all { return list }
+            return list.filter { ($0.category ?? "movie").lowercased() == upcomingTypeFilter.rawValue }
+        }()
+        let totalCount = upcomingManager.counts?.upcoming ?? upcomingManager.upcoming.count
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(prefs.tr("LỊCH CHIẾU", "COMING SOON"))
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(0.8)
+                        .foregroundColor(prefs.currentAccentColor)
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(prefs.currentAccentColor)
+                            .frame(width: 4, height: 18)
+                        Text(prefs.tr("Phim Sắp Tới", "Upcoming Releases"))
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(ManiFlixTheme.primaryText(colorScheme))
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Button {
+                    appState.selectedTab = .upcoming
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(prefs.tr("Xem tất cả (\(totalCount))", "View all (\(totalCount))"))
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(ManiFlixTheme.primaryText(colorScheme))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6.5)
+                }
+                .buttonStyle(.plain)
+                .adaptiveGlassCapsule(interactive: true)
+            }
+            .padding(.horizontal, 18)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(UpcomingTypeFilter.allCases) { tp in
+                        let active = upcomingTypeFilter == tp
+                        Button {
+                            upcomingTypeFilter = tp
+                        } label: {
+                            Text(tp.label(uiLang: prefs.uiLanguage))
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(active ? prefs.currentAccentInk : ManiFlixTheme.primaryText(colorScheme))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                        }
+                        .buttonStyle(.plain)
+                        .adaptiveGlassCapsule(interactive: true, tint: active ? prefs.currentAccentColor : nil)
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+
+            if filteredUpcoming.isEmpty {
+                Text(prefs.tr("Chưa có phim sắp chiếu thuộc mục này.", "No upcoming titles in this category yet."))
+                    .font(.caption)
+                    .foregroundColor(ManiFlixTheme.secondaryText(colorScheme))
+                    .padding(20)
+                    .frame(maxWidth: .infinity)
+                    .adaptiveGlassCard(cornerRadius: 12)
+                    .padding(.horizontal, 18)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(filteredUpcoming.prefix(18)) { item in
+                            UpcomingPosterCard(item: item) {
+                                selectedUpcomingItem = item
+                            }
+                            .frame(width: isCompactPhone ? 124 : 146)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                }
+            }
+        }
+    }
+
     private var continueWatchingRail: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Tiếp tục xem")
@@ -621,6 +731,7 @@ struct DiscoverView: View {
             applyCatalog(cached)
         }
         async let seasonalTask: Void = seasonalManager.refresh()
+        async let upcomingTask: Void = upcomingManager.refresh()
         async let recsTask = ManiFlixAPI.shared.fetchRecommendations()
         do {
             let catalog: DiscoverCatalogCache.Catalog
@@ -656,6 +767,7 @@ struct DiscoverView: View {
             }
         }
         _ = await seasonalTask
+        _ = await upcomingTask
     }
 
     private func applyCatalog(_ catalog: DiscoverCatalogCache.Catalog) {

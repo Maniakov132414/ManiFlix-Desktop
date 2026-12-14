@@ -5,6 +5,7 @@ enum MacTab: String, CaseIterable, Identifiable {
     case discover = "Trang chủ"
     case search = "Tìm kiếm"
     case library = "Tủ phim"
+    case upcoming = "Sắp chiếu"
     case secret = "Bí mật"
     case admin = "Admin"
     case settings = "Cài đặt"
@@ -15,6 +16,7 @@ enum MacTab: String, CaseIterable, Identifiable {
         case .discover: return "play.square.stack"
         case .search: return "magnifyingglass"
         case .library: return "bookmark"
+        case .upcoming: return "calendar"
         case .secret: return "lock"
         case .admin: return "shield.lefthalf.filled"
         case .settings: return "gearshape"
@@ -28,6 +30,7 @@ struct ManiFlixMacApp: App {
     @StateObject private var prefs = AppPreferences.shared
     @StateObject private var updateManager = UpdateManager.shared
     @StateObject private var seasonalManager = SeasonalThemeManager.shared
+    @StateObject private var upcomingManager = UpcomingManager.shared
 
     init() {
         CustomFontManager.shared.registerSavedFonts()
@@ -39,12 +42,14 @@ struct ManiFlixMacApp: App {
                 .preferredColorScheme(prefs.resolvedColorScheme)
                 .tint(prefs.currentAccentColor)
                 .task {
+                    upcomingManager.startPeriodicChecks()
                     async let sessionTask: Void = appState.bootstrapSession()
                     async let updateTask: Void = updateManager.checkForUpdates(manual: false)
                     async let annTask: Void = appState.checkActiveAnnouncement()
                     async let iconTask: Void = appState.refreshSeasonalAppIcon()
                     async let seasonalTask: Void = seasonalManager.refresh()
-                    _ = await (sessionTask, updateTask, annTask, iconTask, seasonalTask)
+                    async let upcomingTask: Void = upcomingManager.refresh()
+                    _ = await (sessionTask, updateTask, annTask, iconTask, seasonalTask, upcomingTask)
                 }
                 .sheet(isPresented: $appState.showAuthSheet) { AuthSheetView() }
                 .sheet(isPresented: $updateManager.showUpdateSheet) { UpdatePromptView() }
@@ -70,7 +75,6 @@ struct MacRootShell: View {
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var prefs = AppPreferences.shared
     @Environment(\.colorScheme) private var colorScheme
-    @State private var selectedTab: MacTab = .discover
     @State private var windowWidth: CGFloat = 1200
     @State private var showRandomSheet = false
     @State private var randomSelectedMovie: MovieItem?
@@ -82,7 +86,7 @@ struct MacRootShell: View {
             Group {
                 if isCompactPhone {
                     NavigationStack {
-                        tabContent(for: selectedTab)
+                        tabContent(for: appState.selectedTab)
                             .navigationDestination(isPresented: Binding(
                                 get: { randomSelectedMovie != nil },
                                 set: { if !$0 { randomSelectedMovie = nil } }
@@ -94,7 +98,7 @@ struct MacRootShell: View {
                     }
                 } else {
                     NavigationSplitView {
-                        List(MacTab.allCases.filter { ($0 != .secret || appState.secretMode) && ($0 != .admin || appState.isAdmin) }, selection: $selectedTab) { tab in
+                        List(MacTab.allCases.filter { ($0 != .secret || appState.secretMode) && ($0 != .admin || appState.isAdmin) }, selection: $appState.selectedTab) { tab in
                             Label(tab.rawValue, systemImage: tab.icon)
                                 .tag(tab)
                         }
@@ -124,7 +128,7 @@ struct MacRootShell: View {
                         }
                     } detail: {
                         NavigationStack {
-                            tabContent(for: selectedTab)
+                            tabContent(for: appState.selectedTab)
                                 .navigationDestination(isPresented: Binding(
                                     get: { randomSelectedMovie != nil },
                                     set: { if !$0 { randomSelectedMovie = nil } }
@@ -171,8 +175,8 @@ struct MacRootShell: View {
         }
         .readContainerWidth($windowWidth)
         .onChange(of: appState.isAdmin) { _, isAdm in
-            if !isAdm && selectedTab == .admin {
-                selectedTab = .discover
+            if !isAdm && appState.selectedTab == .admin {
+                appState.selectedTab = .discover
             }
         }
         .toolbar {
@@ -205,6 +209,7 @@ struct MacRootShell: View {
         case .discover: DiscoverView()
         case .search: CatalogSearchView()
         case .library: LibraryView()
+        case .upcoming: UpcomingScheduleView()
         case .secret: SecretCatalogView()
         case .admin: AdminPanelView()
         case .settings: SettingsView()
@@ -285,7 +290,7 @@ struct MacRootShell: View {
     }
 
     private var phoneCapsuleTabs: [MacTab] {
-        var list: [MacTab] = [.discover, .library]
+        var list: [MacTab] = [.discover, .upcoming, .library]
         if appState.secretMode { list.append(.secret) }
         if appState.isAdmin { list.append(.admin) }
         list.append(.settings)
@@ -296,8 +301,8 @@ struct MacRootShell: View {
         HStack(spacing: 8) {
             HStack(spacing: 4) {
                 ForEach(phoneCapsuleTabs) { tab in
-                    let active = selectedTab == tab
-                    Button { selectedTab = tab } label: {
+                    let active = appState.selectedTab == tab
+                    Button { appState.selectedTab = tab } label: {
                         VStack(spacing: 2) {
                             Image(systemName: tab.icon).font(.system(size: 14, weight: .semibold))
                             Text(tab.rawValue).font(.system(size: 9.5, weight: .semibold))
@@ -313,14 +318,14 @@ struct MacRootShell: View {
             .padding(5)
             .adaptiveGlassCapsule(interactive: true)
 
-            Button { selectedTab = .search } label: {
+            Button { appState.selectedTab = .search } label: {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(selectedTab == .search ? prefs.currentAccentInk : ManiFlixTheme.primaryText(colorScheme))
+                    .foregroundColor(appState.selectedTab == .search ? prefs.currentAccentInk : ManiFlixTheme.primaryText(colorScheme))
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .adaptiveGlassCapsule(interactive: true, tint: selectedTab == .search ? prefs.currentAccentColor : nil)
+            .adaptiveGlassCapsule(interactive: true, tint: appState.selectedTab == .search ? prefs.currentAccentColor : nil)
         }
     }
 }

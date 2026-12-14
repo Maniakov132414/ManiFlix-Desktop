@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use wry::http::{header, Method, Request, Response, StatusCode};
 
 const REMOTE_BASE: &str = "https://phim.maniakov.bond";
-const DESKTOP_USER_AGENT: &str = "ManiFlixDesktop-Rust/3.3.1";
+const DESKTOP_USER_AGENT: &str = "ManiFlixDesktop-Rust/3.4.0";
 const MAX_CACHE_BYTES: usize = 48 * 1024 * 1024;
 const MAX_ENTRY_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CACHE_ENTRIES: usize = 512;
@@ -108,6 +108,7 @@ fn cache_ttl_for_path(path: &str) -> Option<Duration> {
     if (path.starts_with("/api/movie/") && !path.ends_with("/community") && !path.starts_with("/api/movie/random"))
         || path.starts_with("/api/franchise")
         || path.starts_with("/api/ads/")
+        || path == "/api/upcoming/detail"
     {
         return Some(Duration::from_secs(90));
     }

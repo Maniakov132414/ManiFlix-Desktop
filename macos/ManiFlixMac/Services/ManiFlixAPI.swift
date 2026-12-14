@@ -117,7 +117,8 @@ final class ManiFlixAPI {
         }
         if (path.hasPrefix("/api/movie/") && !path.hasSuffix("/community") && !path.hasPrefix("/api/movie/random"))
             || path.hasPrefix("/api/franchise")
-            || path.hasPrefix("/api/ads/") {
+            || path.hasPrefix("/api/ads/")
+            || path == "/api/upcoming/detail" {
             return 90
         }
         return nil
@@ -184,7 +185,7 @@ final class ManiFlixAPI {
             req.cachePolicy = .reloadIgnoringLocalCacheData
         }
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("ManiFlixMac/3.3.1", forHTTPHeaderField: "User-Agent")
+        req.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
 
         if let token = token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -281,6 +282,34 @@ final class ManiFlixAPI {
 
     func fetchFranchise(slug: String) async throws -> FranchiseResponse {
         try await request(path: "/api/franchise", query: [URLQueryItem(name: "slug", value: slug)])
+    }
+
+    func fetchUpcoming(sort: String? = nil, type: String? = nil) async throws -> UpcomingFeedResponse {
+        var query: [URLQueryItem] = []
+        if let sort, !sort.isEmpty { query.append(URLQueryItem(name: "sort", value: sort)) }
+        if let type, !type.isEmpty, type != "all" { query.append(URLQueryItem(name: "type", value: type)) }
+        return try await request(path: "/api/upcoming", query: query)
+    }
+
+    func fetchUpcomingDetail(id: String) async throws -> UpcomingDetailResponse {
+        try await request(path: "/api/upcoming/detail", query: [URLQueryItem(name: "id", value: id)])
+    }
+
+    func checkUpcomingReminders(items: [UpcomingReminderRecord]) async throws -> UpcomingCheckRemindersResponse {
+        let payloadItems: [[String: Any]] = items.prefix(100).map { item in
+            [
+                "id": item.id,
+                "title": item.title,
+                "poster": item.poster,
+                "releaseDate": item.releaseDate,
+                "category": item.category
+            ]
+        }
+        return try await request(
+            path: "/api/upcoming/check-reminders",
+            method: "POST",
+            body: ["items": payloadItems]
+        )
     }
 
     func fetchAdsMarkers(slug: String, ep: String, titleHint: String = "") async throws -> AdsResponse {
@@ -383,7 +412,7 @@ final class ManiFlixAPI {
         metaReq.cachePolicy = .reloadIgnoringLocalCacheData
         metaReq.timeoutInterval = 8
         metaReq.setValue("application/json", forHTTPHeaderField: "Accept")
-        metaReq.setValue("ManiFlixMac/3.3.1", forHTTPHeaderField: "User-Agent")
+        metaReq.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
 
         do {
             let (metaData, metaResp) = try await session.data(for: metaReq)
@@ -408,7 +437,7 @@ final class ManiFlixAPI {
 
             var iconReq = URLRequest(url: iconURL)
             iconReq.timeoutInterval = 10
-            iconReq.setValue("ManiFlixMac/3.3.1", forHTTPHeaderField: "User-Agent")
+            iconReq.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
 
             let (imgData, imgResp) = try await session.data(for: iconReq)
             guard let imgHTTP = imgResp as? HTTPURLResponse,
@@ -555,7 +584,7 @@ final class ManiFlixAPI {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-            req.setValue("ManiFlixMac/3.3.1", forHTTPHeaderField: "User-Agent")
+            req.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
             let t0 = CFAbsoluteTimeGetCurrent()
             let (_, response) = try await session.data(for: req)
             let ms = max(1.0, (CFAbsoluteTimeGetCurrent() - t0) * 1000.0)
@@ -615,7 +644,7 @@ final class ManiFlixAPI {
                     var req = URLRequest(url: url)
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-                    req.setValue("ManiFlixMac/3.3.1", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
                     let (asyncBytes, response) = try await session.bytes(for: req)
                     guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                         throw APIError.badStatus((response as? HTTPURLResponse)?.statusCode ?? 0, "Download probe error")
@@ -679,7 +708,7 @@ final class ManiFlixAPI {
                     req.httpMethod = "POST"
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                    req.setValue("ManiFlixMac/3.3.1", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
                     let start = CFAbsoluteTimeGetCurrent()
                     let (_, response) = try await session.upload(for: req, from: payload)
                     let end = CFAbsoluteTimeGetCurrent()

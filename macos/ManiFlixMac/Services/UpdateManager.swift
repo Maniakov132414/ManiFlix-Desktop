@@ -29,11 +29,11 @@ final class UpdateManager: ObservableObject {
     private let versionEndpoint = "https://phim.maniakov.bond/api/desktop/version"
 
     static var currentVersionString: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.3.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.4.0"
     }
 
     static var currentBuildString: String {
-        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "331"
+        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "340"
     }
 
     private init() {}
@@ -48,7 +48,7 @@ final class UpdateManager: ObservableObject {
         req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         req.timeoutInterval = 15
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("ManiFlixMac/\(Self.currentVersionString)", forHTTPHeaderField: "User-Agent")
+        req.setValue("ManiFlix-Desktop/\(Self.currentVersionString)", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await URLSession.shared.data(for: req)

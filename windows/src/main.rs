@@ -323,7 +323,10 @@ fn is_allowlisted_external_url(url: &str) -> bool {
         return false;
     }
     let allowed_prefix = url.starts_with("https://github.com/Maniakov132414/")
-        || url.starts_with("https://phim.maniakov.bond/");
+        || url.starts_with("https://phim.maniakov.bond/")
+        || url.starts_with("https://www.youtube.com/")
+        || url.starts_with("https://youtube.com/")
+        || url.starts_with("https://youtu.be/");
     if !allowed_prefix {
         return false;
     }
@@ -412,7 +415,7 @@ fn handle_custom_protocol(
                 "arch": std::env::consts::ARCH,
                 "pkgFormat": detect_pkg_format(),
                 "version": env!("CARGO_PKG_VERSION"),
-                "build": 331u32,
+                "build": 340u32,
             });
             let body = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
             json_response(StatusCode::OK, body)

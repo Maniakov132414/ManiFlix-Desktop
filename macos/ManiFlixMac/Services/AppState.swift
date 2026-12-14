@@ -36,6 +36,7 @@ final class AppState: ObservableObject {
     @Published var activeEngine: MacPlayerEngine?
     @Published var isPlayerPresented = false
     @Published var isPhoneMode = false
+    @Published var selectedTab: MacTab = .discover
     @Published var globalBannerMessage: String?
     @Published var activeAnnouncement: AnnouncementItem?
 

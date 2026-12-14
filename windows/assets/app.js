@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = '3.3.1';
-  const APP_BUILD = 331;
+  const APP_VERSION = '3.4.0';
+  const APP_BUILD = 340;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
   const VALID_SEASONS = ['newyear', 'christmas', 'tet', 'valentine', 'hungkings', 'reunification', 'nationalday', 'midautumn', 'halloween'];
@@ -311,7 +311,11 @@
       external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
       link2: '<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/>',
       upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
-      dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/>'
+      dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/>',
+      bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+      bellFill: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" fill="currentColor"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+      calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      youtube: '<path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="currentColor" stroke="none"/>'
     };
     return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0">${paths[name] || ''}</svg>`;
   }
@@ -332,6 +336,8 @@
   const state = {
     tab: 'discover',
     detailSlug: null,
+    detailLoading: false,
+    detailError: '',
     detailData: null,
     detailFranchise: [],
     detailRelated: [],
@@ -340,6 +346,20 @@
     detailCommentAuthor: '',
     detailCommunityBusy: false,
     announcement: null,
+    upcoming: {
+      loading: false,
+      loaded: false,
+      error: '',
+      data: { upcoming: [], updating: [], available: [], counts: { upcoming: 0, updating: 0, available: 0 } },
+      homeTypeFilter: 'all',
+      subTab: 'upcoming',
+      typeFilter: 'all',
+      sort: 'hype',
+      reminders: safeJsonParse(localStorage.getItem('mf_upcoming_reminders_v1') || '[]', []),
+      notifLog: safeJsonParse(localStorage.getItem('mf_upcoming_notif_log_v1') || '[]', []),
+      modalItem: null,
+      notifPopoverOpen: false
+    },
     admin: {
       subTab: 'notify',
       loading: false,
@@ -460,7 +480,7 @@
     if (movieDetailInflight.has(slug)) {
       return movieDetailInflight.get(slug);
     }
-    const req = api(`/api/movie/${encodeURIComponent(slug)}`)
+    const req = api(`/api/movie/${encodeURIComponent(slug)}`, { timeoutMs: 18000 })
       .then(data => {
         if (movieDetailCache.size >= MOVIE_CACHE_MAX) {
           const oldest = movieDetailCache.keys().next().value;
@@ -1160,18 +1180,38 @@
   }
 
   async function api(path, opts = {}) {
-    const headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
+    const fetchOpts = Object.assign({}, opts);
+    const timeoutMs = Number(fetchOpts.timeoutMs);
+    delete fetchOpts.timeoutMs;
+    const headers = Object.assign({ 'Accept': 'application/json' }, fetchOpts.headers || {});
     if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
-    if (opts.json !== undefined) {
+    if (fetchOpts.json !== undefined) {
       headers['Content-Type'] = 'application/json';
-      opts.body = JSON.stringify(opts.json);
+      fetchOpts.body = JSON.stringify(fetchOpts.json);
+      delete fetchOpts.json;
     }
-    const res = await fetch(path, Object.assign({}, opts, { headers }));
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
+
+    let timeoutTimer = null;
+    if (!fetchOpts.signal && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchOpts.signal = AbortSignal.timeout(timeoutMs);
+      } else if (typeof AbortController !== 'undefined') {
+        const ac = new AbortController();
+        timeoutTimer = setTimeout(() => ac.abort(), timeoutMs);
+        fetchOpts.signal = ac.signal;
+      }
     }
-    return res.json();
+
+    try {
+      const res = await fetch(path, Object.assign({}, fetchOpts, { headers }));
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
+      }
+      return await res.json();
+    } finally {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+    }
   }
 
   function isDesktopLayout() {
@@ -1326,6 +1366,15 @@
       state.user = me.user || null;
       if (state.user?.themeConfig) {
         applyServerTheme(state.user.themeConfig);
+      }
+      if (Array.isArray(state.user?.upcomingReminders) && state.user.upcomingReminders.length) {
+        const byId = new Map();
+        for (const r of [...(state.upcoming.reminders || []), ...state.user.upcomingReminders]) {
+          if (r && r.id && !byId.has(r.id)) byId.set(r.id, r);
+        }
+        state.upcoming.reminders = [...byId.values()].slice(0, 100);
+        try { localStorage.setItem('mf_upcoming_reminders_v1', JSON.stringify(state.upcoming.reminders)); } catch {}
+        checkUpcomingReminders();
       }
       await refreshLibrary();
     } catch {
@@ -3063,6 +3112,8 @@
         html += seasonalBannerHtml(activeSeason, visSeasonal);
       }
 
+      html += renderUpcomingHomeSection();
+
       const history = state.history.filter(visibleLibraryItem);
       if (history.length > 0) {
         const histCards = history.slice(0, 12).map(h => `
@@ -3114,23 +3165,662 @@
     return html;
   }
 
+  // ==================== UPCOMING RELEASES & REMINDERS ====================
+  function resolveUpcomingImg(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '/app-icon-512.png' || s === '/app-icon-192.png') return IMG_FALLBACK_SVG;
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    if (s.startsWith('//')) return 'https:' + s;
+    if (s.startsWith('/api/')) return s;
+    if (s.startsWith('/')) return 'https://phim.maniakov.bond' + s;
+    return resolveImg(s) || IMG_FALLBACK_SVG;
+  }
+
+  function formatUpcomingDate(rawDate) {
+    const s = String(rawDate || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const [y, m, d] = s.split('-');
+      return `${d}/${m}/${y}`;
+    }
+    if (/^\d{4}-\d{2}$/.test(s)) {
+      const [y, m] = s.split('-');
+      return `Tháng ${Number(m)}/${y}`;
+    }
+    return s || tr('Chưa ấn định', 'TBA');
+  }
+
+  function getUpcomingCategoryLabel(cat) {
+    if (cat === 'anime') return 'Anime';
+    if (cat === 'series') return tr('Phim bộ', 'Series');
+    return tr('Chiếu rạp', 'Theaters');
+  }
+
+  function getUpcomingStatusBadge(item) {
+    if (item.lifecycle === 'available' && item.availableSlug) {
+      return { text: tr('Đã có • Xem ngay', 'Available • Watch now'), cls: 'is-avail' };
+    }
+    if (item.lifecycle === 'updating') {
+      return { text: tr('Đã ra rạp • Đang cập nhật', 'In theaters • Updating'), cls: 'is-wait' };
+    }
+    if (item.daysUntil === 0) return { text: tr('Ra mắt hôm nay', 'Out today'), cls: 'is-soon' };
+    if (item.daysUntil === 1) return { text: tr('Ra mắt ngày mai', 'Out tomorrow'), cls: 'is-soon' };
+    if (typeof item.daysUntil === 'number' && item.daysUntil > 1) {
+      return {
+        text: tr(`Còn ${item.daysUntil} ngày`, `In ${item.daysUntil} days`),
+        cls: item.daysUntil <= 14 ? 'is-soon' : 'is-up'
+      };
+    }
+    return { text: tr('Sắp ra mắt', 'Coming soon'), cls: 'is-up' };
+  }
+
+  function isUpcomingReminded(id) {
+    return (state.upcoming.reminders || []).some(r => r && r.id === id);
+  }
+
+  function saveUpcomingReminders() {
+    try { localStorage.setItem('mf_upcoming_reminders_v1', JSON.stringify(state.upcoming.reminders || [])); } catch {}
+    if (state.token) {
+      api('/api/user/settings', {
+        method: 'POST',
+        json: { upcomingReminders: state.upcoming.reminders || [] },
+        timeoutMs: 10000
+      }).catch(() => {});
+    }
+  }
+
+  function saveUpcomingNotifLog() {
+    try { localStorage.setItem('mf_upcoming_notif_log_v1', JSON.stringify(state.upcoming.notifLog || [])); } catch {}
+  }
+
+  function updateUpcomingBellBadge() {
+    const badge = document.getElementById('upcomingBellBadge');
+    if (!badge) return;
+    const unread = (state.upcoming.notifLog || []).filter(n => n && !n.read).length;
+    badge.textContent = unread > 9 ? '9+' : String(unread);
+    badge.classList.toggle('hidden', unread <= 0);
+  }
+
+  async function requestDesktopNotifPermission() {
+    if (typeof Notification === 'undefined') return 'unsupported';
+    if (Notification.permission === 'default') {
+      try { return await Notification.requestPermission(); } catch { return 'default'; }
+    }
+    return Notification.permission;
+  }
+
+  function sendDesktopWebNotification(title, body, iconUrl, availSlug) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    try {
+      const n = new Notification(title, {
+        body,
+        icon: iconUrl || undefined,
+        tag: `mf-up-${availSlug || title}`
+      });
+      n.onclick = () => {
+        try { window.focus(); } catch {}
+        if (availSlug) openDetail(availSlug);
+        else switchTab('upcoming');
+      };
+    } catch {}
+  }
+
+  function findUpcomingItemById(id) {
+    if (!id) return null;
+    const d = state.upcoming.data || {};
+    const pools = [...(d.upcoming || []), ...(d.updating || []), ...(d.available || [])];
+    const hit = pools.find(x => x && x.id === id);
+    if (hit) return hit;
+    const rem = (state.upcoming.reminders || []).find(r => r && r.id === id);
+    if (!rem) return null;
+    return {
+      id: rem.id,
+      title: rem.title,
+      poster: rem.poster,
+      releaseDate: rem.releaseDate,
+      category: rem.category || 'movie',
+      lifecycle: rem._live?.lifecycle || 'upcoming',
+      availableSlug: rem._live?.availableSlug || '',
+      daysUntil: rem._live?.daysUntil ?? null
+    };
+  }
+
+  async function toggleUpcomingReminder(item) {
+    if (!item || !item.id) return;
+    const exists = isUpcomingReminded(item.id);
+    if (exists) {
+      state.upcoming.reminders = (state.upcoming.reminders || []).filter(r => r.id !== item.id);
+      saveUpcomingReminders();
+      toast(tr(`Đã hủy nhắc lịch: ${item.title}`, `Removed reminder: ${item.title}`));
+    } else {
+      state.upcoming.reminders = [
+        {
+          id: item.id,
+          title: item.title || item.originTitle || 'Phim sắp chiếu',
+          poster: item.poster || '',
+          releaseDate: item.releaseDate || '',
+          category: item.category || 'movie',
+          addedAt: Date.now()
+        },
+        ...(state.upcoming.reminders || []).filter(r => r.id !== item.id)
+      ].slice(0, 100);
+      saveUpcomingReminders();
+      const perm = await requestDesktopNotifPermission();
+      const extra = perm === 'granted'
+        ? tr(' • Sẽ gửi thông báo ngay khi có nguồn xem!', ' • Desktop alerts enabled!')
+        : tr(' • Bấm chuông góc trên để xem thông báo.', ' • Check the bell icon for alerts.');
+      toast(tr(`Đã đặt nhắc "${item.title}"${extra}`, `Reminder set for "${item.title}"`));
+    }
+    document.querySelectorAll('[data-up-remind]').forEach(btn => {
+      const id = btn.getAttribute('data-up-remind');
+      const active = isUpcomingReminded(id);
+      btn.classList.toggle('is-reminded', active);
+      btn.title = active ? tr('Đã đặt nhắc — bấm để hủy', 'Reminded — click to cancel') : tr('Nhắc tôi khi có phim', 'Remind me');
+      btn.innerHTML = svgIcon(active ? 'bellFill' : 'bell', 13);
+    });
+    const modalBtn = document.getElementById('btnUpModalRemind');
+    if (modalBtn && state.upcoming.modalItem?.id === item.id) {
+      const active = isUpcomingReminded(item.id);
+      modalBtn.className = active ? 'btn-accent' : 'btn-glass';
+      modalBtn.innerHTML = `${svgIcon(active ? 'bellFill' : 'bell', 14)}<span>${active ? tr('Đang nhắc lịch (Bấm để hủy)', 'Reminded (Click to cancel)') : tr('Nhắc tôi khi có phim', 'Remind me')}</span>`;
+    }
+    if (state.tab === 'upcoming' && state.upcoming.subTab === 'reminders') {
+      render();
+    }
+    updateUpcomingBellBadge();
+  }
+
+  async function checkUpcomingReminders() {
+    const reminders = state.upcoming.reminders || [];
+    if (!reminders.length) {
+      updateUpcomingBellBadge();
+      return;
+    }
+    try {
+      const json = await api('/api/upcoming/check-reminders', {
+        method: 'POST',
+        json: { items: reminders },
+        timeoutMs: 12000
+      });
+      const statuses = json?.statuses || {};
+      let added = 0;
+
+      for (const rem of reminders) {
+        const st = statuses[rem.id];
+        if (!st) continue;
+        rem._live = st;
+        if (st.lifecycle === 'available' && st.availableSlug) {
+          const key = `avail:${rem.id}:${st.availableSlug}`;
+          if (!state.upcoming.notifLog.some(n => n.key === key)) {
+            state.upcoming.notifLog.unshift({
+              key,
+              id: rem.id,
+              title: st.title || rem.title,
+              poster: st.poster || rem.poster,
+              slug: st.availableSlug,
+              kind: 'available',
+              msg: tr('Phim bạn đặt nhắc đã có bản xem trên ManiFlix!', 'Your reminded movie is now available!'),
+              ts: Date.now(),
+              read: false
+            });
+            added++;
+            sendDesktopWebNotification(
+              tr(`${st.title || rem.title} đã có trên ManiFlix!`, `${st.title || rem.title} is now streaming!`),
+              tr('Bấm để mở xem phim ngay.', 'Click to watch now.'),
+              resolveUpcomingImg(st.poster || rem.poster),
+              st.availableSlug
+            );
+          }
+        } else if (st.daysUntil === 0) {
+          const key = `today:${rem.id}:${json.today || ''}`;
+          if (!state.upcoming.notifLog.some(n => n.key === key)) {
+            state.upcoming.notifLog.unshift({
+              key,
+              id: rem.id,
+              title: st.title || rem.title,
+              poster: st.poster || rem.poster,
+              slug: '',
+              kind: 'today',
+              msg: tr('Hôm nay là ngày ra mắt — nguồn xem đang được cập nhật.', 'Premieres today — stream source is updating.'),
+              ts: Date.now(),
+              read: false
+            });
+            added++;
+            sendDesktopWebNotification(
+              tr(`Hôm nay ra mắt: ${st.title || rem.title}`, `Releasing today: ${st.title || rem.title}`),
+              tr('Phim bạn quan tâm khởi chiếu hôm nay. ManiFlix sẽ báo ngay khi có nguồn.', 'Premieres today. ManiFlix will alert you when ready.'),
+              resolveUpcomingImg(st.poster || rem.poster),
+              ''
+            );
+          }
+        }
+      }
+
+      if (added > 0) {
+        state.upcoming.notifLog = state.upcoming.notifLog.slice(0, 40);
+        saveUpcomingNotifLog();
+        toast(tr('Có thông báo mới về phim bạn đã đặt nhắc!', 'New alert for a movie on your reminder list!'));
+      }
+      updateUpcomingBellBadge();
+    } catch {}
+  }
+
+  function closeUpcomingNotifPopover() {
+    state.upcoming.notifPopoverOpen = false;
+    const pop = document.getElementById('mfUpcomingNotifPopover');
+    if (pop) pop.remove();
+  }
+
+  function renderUpcomingNotifPopover() {
+    let pop = document.getElementById('mfUpcomingNotifPopover');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'mfUpcomingNotifPopover';
+      pop.className = 'up-notif-popover';
+      pop.onclick = (e) => e.stopPropagation();
+      document.body.appendChild(pop);
+    }
+
+    const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+    let permHtml = '';
+    if (perm === 'default') {
+      permHtml = `<button type="button" id="btnUpReqNotifPerm" class="chip active" style="padding:5px 10px;font-size:11px">${tr('Bật thông báo desktop', 'Enable alerts')}</button>`;
+    } else if (perm === 'granted') {
+      permHtml = `<span style="font-size:11px;color:#34d399;font-weight:700">${tr('Thông báo desktop đang bật', 'Desktop alerts active')}</span>`;
+    } else {
+      permHtml = `<span style="font-size:11px;color:var(--text-secondary)">${tr('Thông báo trong ứng dụng', 'In-app alerts active')}</span>`;
+    }
+
+    const log = state.upcoming.notifLog || [];
+    const itemsHtml = log.length
+      ? log.map(n => `
+          <div class="up-notif-item ${n.read ? '' : 'unread'}" data-up-notif-key="${esc(n.key)}" data-up-notif-slug="${esc(n.slug || '')}">
+            <img src="${esc(resolveUpcomingImg(n.poster))}" alt="" style="width:40px;height:58px;object-fit:cover;border-radius:8px;flex-shrink:0" />
+            <div style="min-width:0;flex:1">
+              <div style="font-size:12.5px;font-weight:800;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(n.title)}</div>
+              <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;line-height:1.35">${esc(n.msg)}</div>
+            </div>
+          </div>`).join('')
+      : `<div style="padding:20px 12px;text-align:center;color:var(--text-secondary);font-size:12px">
+           ${tr('Chưa có thông báo mới. Bấm biểu tượng chuông ở phim sắp tới để nhận báo khi có bản xem!', 'No alerts yet. Tap the bell on any upcoming release to get notified!')}
+         </div>`;
+
+    pop.innerHTML = `
+      <div class="up-notif-head">
+        <span>${tr('Thông báo Phim Sắp Tới', 'Upcoming Alerts')}</span>
+        <button type="button" id="btnUpMarkAllRead" style="font-size:11px;color:var(--accent);background:none;border:none;cursor:pointer;font-weight:700">${tr('Đánh dấu đã đọc', 'Mark all read')}</button>
+      </div>
+      <div class="up-notif-body">${itemsHtml}</div>
+      <div class="up-notif-foot">
+        ${permHtml}
+        <button type="button" id="btnUpGoSchedule" style="font-size:11.5px;font-weight:700;color:var(--text-secondary);background:none;border:none;cursor:pointer">${tr('Xem Lịch chiếu →', 'View Schedule →')}</button>
+      </div>
+    `;
+
+    pop.querySelectorAll('[data-up-notif-key]').forEach(el => {
+      el.onclick = () => {
+        const key = el.getAttribute('data-up-notif-key');
+        const slug = el.getAttribute('data-up-notif-slug');
+        state.upcoming.notifLog.forEach(x => { if (x.key === key) x.read = true; });
+        saveUpcomingNotifLog();
+        updateUpcomingBellBadge();
+        closeUpcomingNotifPopover();
+        if (slug) openDetail(slug);
+        else switchTab('upcoming');
+      };
+    });
+    const markBtn = document.getElementById('btnUpMarkAllRead');
+    if (markBtn) markBtn.onclick = () => {
+      state.upcoming.notifLog.forEach(x => { x.read = true; });
+      saveUpcomingNotifLog();
+      updateUpcomingBellBadge();
+      renderUpcomingNotifPopover();
+    };
+    const reqBtn = document.getElementById('btnUpReqNotifPerm');
+    if (reqBtn) reqBtn.onclick = async () => {
+      await requestDesktopNotifPermission();
+      renderUpcomingNotifPopover();
+    };
+    const goBtn = document.getElementById('btnUpGoSchedule');
+    if (goBtn) goBtn.onclick = () => {
+      closeUpcomingNotifPopover();
+      switchTab('upcoming');
+    };
+  }
+
+  function toggleUpcomingNotifPopover() {
+    if (state.upcoming.notifPopoverOpen) closeUpcomingNotifPopover();
+    else {
+      state.upcoming.notifPopoverOpen = true;
+      renderUpcomingNotifPopover();
+    }
+  }
+
+  async function loadUpcomingData() {
+    if (state.upcoming.loading) return;
+    state.upcoming.loading = true;
+    state.upcoming.error = '';
+    try {
+      const json = await api('/api/upcoming', { cache: 'no-store', timeoutMs: 18000 });
+      if (json && json.ok !== false) {
+        state.upcoming.data = {
+          upcoming: Array.isArray(json.upcoming) ? json.upcoming : [],
+          updating: Array.isArray(json.updating) ? json.updating : [],
+          available: Array.isArray(json.available) ? json.available : [],
+          counts: json.counts || { upcoming: 0, updating: 0, available: 0 }
+        };
+        state.upcoming.loaded = true;
+        checkUpcomingReminders();
+      }
+    } catch (e) {
+      state.upcoming.error = e?.message || tr('Không thể tải lịch phim sắp chiếu.', 'Failed to load upcoming schedule.');
+    } finally {
+      state.upcoming.loading = false;
+      if (!state.detailSlug && (state.tab === 'discover' || state.tab === 'upcoming')) {
+        render();
+      }
+    }
+  }
+
+  function renderUpcomingCardHtml(item) {
+    const st = getUpcomingStatusBadge(item);
+    const rem = isUpcomingReminded(item.id);
+    const dateStr = formatUpcomingDate(item.releaseDate);
+    const poster = resolveUpcomingImg(item.poster);
+    const title = item.title || item.originTitle || 'Chưa rõ tên';
+    const sub = item.originTitle || dateStr;
+    return `
+      <div class="up-card" data-up-id="${esc(item.id)}">
+        <div class="up-poster-wrap">
+          <img loading="lazy" decoding="async" src="${esc(poster)}" alt="${esc(title)}" />
+          <div class="up-grad"></div>
+          <div class="up-top-badges">
+            <span class="up-pill ${st.cls}">${esc(st.text)}</span>
+            <span class="up-cat-pill">${esc(getUpcomingCategoryLabel(item.category))}</span>
+          </div>
+          <button type="button" class="up-bell-btn ${rem ? 'is-reminded' : ''}" data-up-remind="${esc(item.id)}" title="${esc(rem ? tr('Đã đặt nhắc — bấm để hủy', 'Reminded — click to cancel') : tr('Nhắc tôi khi có phim', 'Remind me'))}" aria-label="Nhắc tôi">
+            ${svgIcon(rem ? 'bellFill' : 'bell', 13)}
+          </button>
+          <div class="up-date-foot">
+            <span class="up-date-tag">${svgIcon('calendar', 11)}<span>${esc(dateStr)}</span></span>
+          </div>
+        </div>
+        <div class="movie-name" title="${esc(title)}">${esc(title)}</div>
+        <div class="movie-meta" title="${esc(sub)}">${esc(sub)}</div>
+      </div>`;
+  }
+
+  function renderUpcomingHomeSection() {
+    const rawList = state.upcoming.data?.upcoming || [];
+    if (!rawList.length) return '';
+    const filter = state.upcoming.homeTypeFilter || 'all';
+    const list = filter === 'all' ? rawList : rawList.filter(x => x.category === filter);
+    const totalCount = state.upcoming.data?.counts?.upcoming ?? rawList.length;
+    const types = [
+      { id: 'all', label: tr('Tất cả', 'All') },
+      { id: 'movie', label: tr('Chiếu rạp', 'Theaters') },
+      { id: 'anime', label: 'Anime' },
+      { id: 'series', label: tr('Phim bộ', 'Series') }
+    ];
+
+    return `
+      <section id="upcomingHomeSection">
+        <div class="up-section-head">
+          <div>
+            <div class="up-eyebrow">${tr('LỊCH CHIẾU', 'COMING SOON')}</div>
+            <h3 class="up-title-row">
+              <span class="up-bar"></span>
+              <span>${tr('Phim Sắp Tới', 'Upcoming Releases')}</span>
+            </h3>
+          </div>
+          <div class="up-controls">
+            ${types.map(tp => `<button type="button" class="chip ${filter === tp.id ? 'active' : ''}" data-up-home-type="${tp.id}">${esc(tp.label)}</button>`).join('')}
+            <button type="button" id="btnUpHomeSeeAll" class="tb-btn" style="padding:6px 12px;border-radius:10px;border-color:color-mix(in srgb, var(--accent) 45%, transparent)">
+              <span>${tr(`Xem tất cả (${totalCount})`, `View all (${totalCount})`)}</span>
+              ${svgIcon('forward', 13)}
+            </button>
+            <div class="rail-nav-group">
+              <button type="button" class="rail-nav-btn" data-rail-target="railUpcoming" data-rail-dir="-1" title="Cuộn trái">${svgIcon('chevLeft', 14)}</button>
+              <button type="button" class="rail-nav-btn" data-rail-target="railUpcoming" data-rail-dir="1" title="Cuộn phải">${svgIcon('chevRight', 14)}</button>
+            </div>
+          </div>
+        </div>
+        ${list.length
+          ? `<div class="rail" id="railUpcoming">${list.slice(0, 20).map(renderUpcomingCardHtml).join('')}</div>`
+          : `<div class="glass-box" style="text-align:center;color:var(--text-secondary)">${tr('Chưa có phim sắp chiếu thuộc mục này.', 'No upcoming releases in this category yet.')}</div>`}
+      </section>`;
+  }
+
+  function renderUpcomingView() {
+    const d = state.upcoming.data || {};
+    const allMap = new Map();
+    for (const it of [...(d.upcoming || []), ...(d.updating || []), ...(d.available || [])]) {
+      if (it && it.id) allMap.set(it.id, it);
+    }
+    const remList = (state.upcoming.reminders || []).map(r => {
+      const live = allMap.get(r.id);
+      if (live) return live;
+      return {
+        id: r.id,
+        title: r.title,
+        poster: r.poster,
+        releaseDate: r.releaseDate,
+        category: r.category || 'movie',
+        lifecycle: r._live?.lifecycle || 'upcoming',
+        availableSlug: r._live?.availableSlug || '',
+        daysUntil: r._live?.daysUntil ?? null
+      };
+    });
+
+    const tab = state.upcoming.subTab || 'upcoming';
+    const tabItems = tab === 'updating'
+      ? (d.updating || [])
+      : (tab === 'available'
+          ? (d.available || [])
+          : (tab === 'reminders' ? remList : (d.upcoming || [])));
+
+    const typeFilter = state.upcoming.typeFilter || 'all';
+    const filtered = typeFilter === 'all' ? [...tabItems] : tabItems.filter(x => x.category === typeFilter);
+    if (state.upcoming.sort === 'date' && tab === 'upcoming') {
+      filtered.sort((a, b) => {
+        const da = typeof a.daysUntil === 'number' ? a.daysUntil : 999999;
+        const db = typeof b.daysUntil === 'number' ? b.daysUntil : 999999;
+        return da - db || (b.hypeScore || 0) - (a.hypeScore || 0);
+      });
+    }
+
+    const subTabs = [
+      { id: 'upcoming', label: tr('Sắp chiếu', 'Coming Soon'), cnt: (d.upcoming || []).length },
+      { id: 'updating', label: tr('Chờ cập nhật', 'Pending Source'), cnt: (d.updating || []).length },
+      { id: 'available', label: tr('Vừa có bản xem', 'Now Streaming'), cnt: (d.available || []).length },
+      { id: 'reminders', label: tr('Đã đặt nhắc', 'Reminders'), cnt: remList.length }
+    ];
+    const types = [
+      { id: 'all', label: tr('Tất cả', 'All') },
+      { id: 'movie', label: tr('Chiếu rạp', 'Theaters') },
+      { id: 'anime', label: 'Anime' },
+      { id: 'series', label: tr('Phim bộ', 'Series') }
+    ];
+
+    let bodyHtml = '';
+    if (state.upcoming.loading && !state.upcoming.loaded) {
+      bodyHtml = `<div class="glass-box" style="text-align:center;color:var(--text-secondary)">${tr('Đang tải lịch phim sắp chiếu...', 'Loading upcoming schedule...')}</div>`;
+    } else if (state.upcoming.error && !state.upcoming.loaded) {
+      bodyHtml = `<div class="glass-box" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <span>${esc(state.upcoming.error)}</span>
+        <button type="button" class="btn-accent" id="btnUpcomingRetry">${tr('Thử lại', 'Retry')}</button>
+      </div>`;
+    } else if (!filtered.length) {
+      const emptyMsg = tab === 'reminders'
+        ? tr('Bạn chưa đặt nhắc phim nào. Bấm biểu tượng chuông trên bất kỳ phim sắp tới nào để nhận thông báo!', 'No reminders yet. Click the bell icon on any upcoming title to get notified!')
+        : tr('Chưa có phim phù hợp trong mục này.', 'No titles match this filter yet.');
+      bodyHtml = `<div class="glass-box" style="text-align:center;color:var(--text-secondary);padding:34px 16px">${esc(emptyMsg)}</div>`;
+    } else {
+      bodyHtml = `<div class="movie-grid" id="upcomingFullGrid">${filtered.map(renderUpcomingCardHtml).join('')}</div>`;
+    }
+
+    return `
+      <div class="up-section-head" style="margin-top:4px">
+        <div>
+          <div class="up-eyebrow">${tr('LỊCH CHIẾU', 'RELEASE SCHEDULE')}</div>
+          <h2 class="up-title-row" style="font-size:22px">
+            <span class="up-bar" style="height:22px"></span>
+            <span>${tr('Lịch Phim Sắp Tới', 'Upcoming Movies & Series')}</span>
+          </h2>
+          <div class="up-sub">${esc(tr('Những bộ phim sắp ra rạp và chuẩn bị lên sóng.', "What's hitting theaters and coming soon."))}</div>
+        </div>
+        <div class="up-controls">
+          <button type="button" class="chip ${state.upcoming.sort === 'hype' ? 'active' : ''}" data-up-sort="hype">${tr('Đáng chú ý', 'Popular')}</button>
+          <button type="button" class="chip ${state.upcoming.sort === 'date' ? 'active' : ''}" data-up-sort="date">${tr('Ra mắt sớm nhất', 'Soonest')}</button>
+        </div>
+      </div>
+      <div class="up-subtabs">
+        ${subTabs.map(st => `
+          <button type="button" class="up-subtab ${tab === st.id ? 'active' : ''}" data-up-subtab="${st.id}">
+            <span>${esc(st.label)}</span>
+            <span class="cnt">${st.cnt}</span>
+          </button>`).join('')}
+      </div>
+      <div class="chips-row">
+        ${types.map(tp => `<button type="button" class="chip ${typeFilter === tp.id ? 'active' : ''}" data-up-full-type="${tp.id}">${esc(tp.label)}</button>`).join('')}
+      </div>
+      ${bodyHtml}
+    `;
+  }
+
+  async function openUpcomingDetailModal(item) {
+    if (!item || !item.id) return;
+    const root = document.getElementById('modalRoot');
+    if (!root) return;
+    state.upcoming.modalItem = Object.assign({}, item);
+
+    const closeModal = () => {
+      state.upcoming.modalItem = null;
+      root.innerHTML = '';
+      restoreGamepadFocusIfActive();
+    };
+
+    const drawModal = (it) => {
+      const st = getUpcomingStatusBadge(it);
+      const dateStr = formatUpcomingDate(it.releaseDate);
+      const poster = resolveUpcomingImg(it.poster);
+      const backdrop = resolveUpcomingImg(it.backdrop || it.poster);
+      const activeRem = isUpcomingReminded(it.id);
+      const ytUrl = it.trailerKey
+        ? `https://www.youtube.com/watch?v=${encodeURIComponent(it.trailerKey)}`
+        : (it.trailerUrl && /^https?:\/\//i.test(it.trailerUrl)
+            ? it.trailerUrl
+            : `https://www.youtube.com/results?search_query=${encodeURIComponent((it.originTitle || it.title || '') + ' official trailer')}`);
+
+      const noticeHtml = (it.lifecycle === 'available' && it.availableSlug)
+        ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#a7f3d0;font-size:12.5px;font-weight:700">${tr('Kho phim ManiFlix đã có bản xem đầy đủ — bấm nút bên dưới để xem ngay!', 'Now streaming on ManiFlix — click below to watch now!')}</div>`
+        : (it.lifecycle === 'updating'
+            ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(217,119,6,0.15);border:1px solid rgba(217,119,6,0.4);color:#fde68a;font-size:12.5px">${tr(`Phim đã tới ngày công chiếu (${dateStr}). ManiFlix đang cập nhật nguồn xem và sẽ báo ngay khi có!`, `This title passed its release date (${dateStr}). We will notify you as soon as a stream is available.`)}</div>`
+            : '');
+
+      root.innerHTML = `
+        <div class="modal-backdrop" id="upDetailBackdrop">
+          <div class="up-modal-card" role="dialog" aria-modal="true">
+            <button type="button" id="btnUpModalClose" class="p-btn p-btn-icon" style="position:absolute;top:12px;right:12px;z-index:20;border-radius:999px;background:rgba(12,12,18,0.82)" title="Đóng (Esc)">${svgIcon('close', 14)}</button>
+            <div class="up-modal-hero">
+              <img class="up-modal-bg" src="${esc(backdrop)}" alt="" />
+              <img class="up-modal-poster" src="${esc(poster)}" alt="${esc(it.title || '')}" />
+              <div class="up-modal-meta">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+                  <span class="up-pill ${st.cls}">${esc(st.text)}</span>
+                  <span class="up-cat-pill">${esc(getUpcomingCategoryLabel(it.category))}</span>
+                  <span class="up-cat-pill">${esc(dateStr)}</span>
+                </div>
+                <h3 style="font-size:20px;font-weight:800;color:#fff;margin:0;line-height:1.25">${esc(it.title || '')}</h3>
+                ${it.originTitle ? `<div style="font-size:13px;color:#cbd5e1;margin-top:3px">${esc(it.originTitle)}</div>` : ''}
+                ${Array.isArray(it.genres) && it.genres.length ? `<div style="font-size:12px;color:#94a3b8;margin-top:6px">${it.genres.map(esc).join(' · ')}</div>` : ''}
+              </div>
+            </div>
+            <div style="padding:0 20px 20px">
+              ${noticeHtml}
+              <p style="font-size:13px;line-height:1.58;color:var(--text-secondary);margin:14px 0 16px">${esc(it.overview || tr('Thông tin nội dung chi tiết đang được cập nhật.', 'Synopsis is being updated.'))}</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+                ${(it.lifecycle === 'available' && it.availableSlug)
+                  ? `<button type="button" id="btnUpModalWatchNow" class="btn-accent">${svgIcon('play', 14)}<span>${tr('Xem phim ngay', 'Watch now')}</span></button>`
+                  : `<button type="button" id="btnUpModalRemind" class="${activeRem ? 'btn-accent' : 'btn-glass'}" style="${activeRem ? '' : 'color:var(--text-primary)'}">${svgIcon(activeRem ? 'bellFill' : 'bell', 14)}<span>${activeRem ? tr('Đang nhắc lịch (Bấm để hủy)', 'Reminded (Click to cancel)') : tr('Nhắc tôi khi có phim', 'Remind me')}</span></button>`}
+                <button type="button" id="btnUpModalYt" class="btn-glass" style="color:var(--text-primary)">
+                  ${svgIcon('youtube', 15)}
+                  <span>${tr('Mở Trailer trên YouTube', 'Open Trailer on YouTube')}</span>
+                </button>
+              </div>
+              <div style="font-size:11.5px;font-weight:800;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px">${tr('Trailer Chính Thức', 'Official Trailer')}</div>
+              <div class="up-trailer-box">
+                ${it.trailerKey
+                  ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(it.trailerKey)}?rel=0" title="Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`
+                  : `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#94a3b8;padding:18px;text-align:center">
+                       ${svgIcon('youtube', 32)}
+                       <div style="font-size:12.5px">${tr('Đang tìm trailer hoặc phim chưa công bố trailer YouTube.', 'Trailer not embedded yet.')}</div>
+                       <button type="button" id="btnUpModalYtFallback" class="tb-btn">${tr('Tìm Trailer trên YouTube →', 'Search Trailer on YouTube →')}</button>
+                     </div>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('upDetailBackdrop').onclick = (e) => {
+        if (e.target && e.target.id === 'upDetailBackdrop') closeModal();
+      };
+      document.getElementById('btnUpModalClose').onclick = closeModal;
+
+      const watchBtn = document.getElementById('btnUpModalWatchNow');
+      if (watchBtn && it.availableSlug) {
+        watchBtn.onclick = () => {
+          const targetSlug = it.availableSlug;
+          closeModal();
+          openDetail(targetSlug);
+        };
+      }
+      const remBtn = document.getElementById('btnUpModalRemind');
+      if (remBtn) {
+        remBtn.onclick = () => toggleUpcomingReminder(state.upcoming.modalItem || it);
+      }
+      const ytBtn = document.getElementById('btnUpModalYt');
+      if (ytBtn) ytBtn.onclick = () => openExternalUrl(ytUrl);
+      const ytFb = document.getElementById('btnUpModalYtFallback');
+      if (ytFb) ytFb.onclick = () => openExternalUrl(ytUrl);
+    };
+
+    drawModal(state.upcoming.modalItem);
+
+    try {
+      const json = await api(`/api/upcoming/detail?id=${encodeURIComponent(item.id)}`, { timeoutMs: 14000 });
+      if (json?.item && state.upcoming.modalItem?.id === item.id && document.getElementById('upDetailBackdrop')) {
+        const prevKey = state.upcoming.modalItem.trailerKey;
+        state.upcoming.modalItem = json.item;
+        if (json.item.trailerKey !== prevKey || (json.item.overview && !item.overview)) {
+          drawModal(json.item);
+        }
+      }
+    } catch {}
+  }
+
   async function loadMovieCommunity(slug) {
     if (!slug) return;
     try {
-      const data = await api(`/api/movie/${encodeURIComponent(slug)}/community`, { cache: 'no-store' });
+      const data = await api(`/api/movie/${encodeURIComponent(slug)}/community`, { cache: 'no-store', timeoutMs: 12000 });
       if (state.detailSlug === slug) {
         state.detailCommunity = {
           likes: Number(data?.likes) || 0,
           userLiked: Boolean(data?.userLiked),
           comments: Array.isArray(data?.comments) ? data.comments : []
         };
-        render();
+        const activeId = document.activeElement && document.activeElement.id;
+        if (activeId !== 'commentTextInput' && activeId !== 'commentAuthorInput') {
+          render();
+        }
       }
     } catch {}
   }
 
   async function openDetail(slug) {
     state.detailSlug = slug;
+    state.detailLoading = true;
+    state.detailError = '';
     state.detailData = null;
     state.detailFranchise = [];
     state.detailRelated = [];
@@ -3142,30 +3832,59 @@
     state.epFilter = '';
     render();
     try {
-      const [res, fr] = await Promise.all([
-        fetchMovieDetailCached(slug),
-        api(`/api/franchise?slug=${encodeURIComponent(slug)}`).catch(() => ({ seasons: [] }))
-      ]);
+      const res = await fetchMovieDetailCached(slug);
+      if (state.detailSlug !== slug) return;
+      if (!res || !res.movie) {
+        throw new Error(tr('Không tìm thấy thông tin phim.', 'Movie details unavailable.'));
+      }
       state.detailData = res;
-      state.detailFranchise = sortFranchiseList(fr.seasons || []);
-      state.detailFranchiseMeta = {
-        baseTitle: cleanFranchiseTitle(fr.baseTitle || ''),
-        baseTitleVi: cleanFranchiseTitle(fr.baseTitleVi || res.movie?.vi_name || ''),
-        baseTitleEn: cleanFranchiseTitle(fr.baseTitleEn || res.movie?.en_name || ''),
-        baseTitleRomaji: cleanFranchiseTitle(fr.baseTitleRomaji || res.movie?.romaji_name || '')
-      };
-      if (res.movie) setAmbientUrl(resolveImg(res.movie.poster_url || res.movie.thumb_url));
+      state.detailLoading = false;
+      state.detailError = '';
+      setAmbientUrl(resolveImg(res.movie.poster_url || res.movie.thumb_url));
+      render();
+
+      // Secondary calls run non-blocking after movie info & episodes have rendered
+      api(`/api/franchise?slug=${encodeURIComponent(slug)}`, { timeoutMs: 14000 })
+        .then(fr => {
+          if (state.detailSlug !== slug || !fr) return;
+          state.detailFranchise = sortFranchiseList(fr.seasons || []);
+          state.detailFranchiseMeta = {
+            baseTitle: cleanFranchiseTitle(fr.baseTitle || ''),
+            baseTitleVi: cleanFranchiseTitle(fr.baseTitleVi || res.movie?.vi_name || ''),
+            baseTitleEn: cleanFranchiseTitle(fr.baseTitleEn || res.movie?.en_name || ''),
+            baseTitleRomaji: cleanFranchiseTitle(fr.baseTitleRomaji || res.movie?.romaji_name || '')
+          };
+          const activeId = document.activeElement && document.activeElement.id;
+          if (activeId !== 'commentTextInput' && activeId !== 'commentAuthorInput' && activeId !== 'epSearchInput') {
+            render();
+          }
+        })
+        .catch(() => {});
+
       loadMovieCommunity(slug);
+
       const gSlug = res.movie?.category?.[0]?.slug;
       if (gSlug) {
-        api(`/api/the-loai?slug=${encodeURIComponent(gSlug)}&page=1`).then(r => {
-          state.detailRelated = (r.items || []).filter(i => i.slug !== slug).slice(0, 10);
-          render();
-        }).catch(() => {});
+        api(`/api/the-loai?slug=${encodeURIComponent(gSlug)}&page=1`, { timeoutMs: 14000 })
+          .then(r => {
+            if (state.detailSlug !== slug || !r) return;
+            state.detailRelated = (r.items || []).filter(i => i.slug !== slug).slice(0, 10);
+            const activeId = document.activeElement && document.activeElement.id;
+            if (activeId !== 'commentTextInput' && activeId !== 'commentAuthorInput' && activeId !== 'epSearchInput') {
+              render();
+            }
+          })
+          .catch(() => {});
       }
-      render();
     } catch (e) {
-      toast('Lỗi tải phim: ' + e.message);
+      if (state.detailSlug !== slug) return;
+      state.detailLoading = false;
+      const isTimeout = e && (e.name === 'TimeoutError' || e.name === 'AbortError');
+      state.detailError = isTimeout
+        ? tr('Quá thời gian tải thông tin phim. Vui lòng thử lại.', 'Loading movie details timed out. Please try again.')
+        : (e?.message || tr('Không tải được thông tin phim.', 'Failed to load movie details.'));
+      toast(state.detailError);
+      render();
     }
   }
 
@@ -3197,8 +3916,17 @@
   function renderDetail() {
     const res = state.detailData;
     let html = `<button class="detail-back" id="btnDetailBack">${svgIcon('back', 14)}<span>Quay lại</span></button>`;
-    if (!res || !res.movie) {
-      return html + `<div class="glass-box">Đang tải chi tiết phim...</div>`;
+    if (state.detailError) {
+      return html + `
+        <div class="glass-box" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:34px 18px;text-align:center">
+          <div style="font-size:14px;font-weight:600;color:var(--text-primary)">${esc(state.detailError)}</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn-accent" id="btnDetailRetry">${svgIcon('refresh', 14)}<span>${tr('Thử lại', 'Retry')}</span></button>
+          </div>
+        </div>`;
+    }
+    if (state.detailLoading || !res || !res.movie) {
+      return html + `<div class="glass-box">${tr('Đang tải chi tiết phim...', 'Loading movie details...')}</div>`;
     }
     const m = res.movie;
     const servers = res.episodes || [];
@@ -6253,6 +6981,8 @@ async function confirmSecretMode() {
       mc.innerHTML = renderSearch();
     } else if (state.tab === 'library') {
       mc.innerHTML = renderLibrary();
+    } else if (state.tab === 'upcoming') {
+      mc.innerHTML = renderUpcomingView();
     } else if (state.tab === 'secret') {
       mc.innerHTML = renderSecretCatalog();
     } else if (state.tab === 'admin' && adm) {
@@ -6330,7 +7060,62 @@ async function confirmSecretMode() {
     if (btnMoreSearch) btnMoreSearch.onclick = loadMoreSearch;
 
     const backBtn = document.getElementById('btnDetailBack');
-    if (backBtn) backBtn.onclick = () => { state.detailSlug = null; render(); };
+    if (backBtn) backBtn.onclick = () => { state.detailSlug = null; state.detailError = ''; state.detailLoading = false; render(); };
+
+    const retryDetailBtn = document.getElementById('btnDetailRetry');
+    if (retryDetailBtn && state.detailSlug) retryDetailBtn.onclick = () => openDetail(state.detailSlug);
+
+    mc.querySelectorAll('[data-up-home-type]').forEach(btn => {
+      btn.onclick = () => {
+        state.upcoming.homeTypeFilter = btn.dataset.upHomeType || 'all';
+        render();
+      };
+    });
+    const btnUpSeeAll = document.getElementById('btnUpHomeSeeAll');
+    if (btnUpSeeAll) btnUpSeeAll.onclick = () => switchTab('upcoming');
+
+    mc.querySelectorAll('[data-up-subtab]').forEach(btn => {
+      btn.onclick = () => {
+        state.upcoming.subTab = btn.dataset.upSubtab || 'upcoming';
+        render();
+      };
+    });
+    mc.querySelectorAll('[data-up-full-type]').forEach(btn => {
+      btn.onclick = () => {
+        state.upcoming.typeFilter = btn.dataset.upFullType || 'all';
+        render();
+      };
+    });
+    mc.querySelectorAll('[data-up-sort]').forEach(btn => {
+      btn.onclick = () => {
+        state.upcoming.sort = btn.dataset.upSort || 'hype';
+        render();
+      };
+    });
+    const btnUpRetry = document.getElementById('btnUpcomingRetry');
+    if (btnUpRetry) btnUpRetry.onclick = () => loadUpcomingData();
+
+    mc.querySelectorAll('[data-up-remind]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-up-remind');
+        const item = findUpcomingItemById(id);
+        if (item) toggleUpcomingReminder(item);
+      };
+    });
+    mc.querySelectorAll('.up-card[data-up-id]').forEach(card => {
+      card.onclick = (e) => {
+        if (e.target.closest('[data-up-remind]')) return;
+        const id = card.getAttribute('data-up-id');
+        const item = findUpcomingItemById(id);
+        if (!item) return;
+        if (state.tab === 'upcoming' && state.upcoming.subTab === 'available' && item.lifecycle === 'available' && item.availableSlug) {
+          openDetail(item.availableSlug);
+          return;
+        }
+        openUpcomingDetailModal(item);
+      };
+    });
 
     const toggleFr = document.getElementById('btnToggleFranchise');
     if (toggleFr) toggleFr.onclick = () => { state.franchiseExpanded = !state.franchiseExpanded; render(); };
@@ -6778,7 +7563,7 @@ async function confirmSecretMode() {
   }
 
   function sidebarTabs() {
-    const tabs = ['discover', 'search', 'library', 'monitor'];
+    const tabs = ['discover', 'search', 'library', 'upcoming', 'monitor'];
     if (secretEnabled) tabs.push('secret');
     if (isAdminUser(state.user)) tabs.push('admin');
     return [...tabs, 'settings'];
@@ -6789,6 +7574,8 @@ async function confirmSecretMode() {
     if (nextTab === 'settings' && state.tab !== 'settings') secretSettingsOpens++;
     state.tab = nextTab;
     state.detailSlug = null;
+    state.detailError = '';
+    state.detailLoading = false;
     if (nextTab === 'settings') state.settingsSubPage = 'main';
     if (nextTab === 'monitor' || (nextTab === 'settings' && state.settingsSubPage === 'monitor')) {
       startMonitorLoop();
@@ -6796,6 +7583,7 @@ async function confirmSecretMode() {
       stopMonitorLoop();
     }
     render();
+    if (nextTab === 'upcoming' && !state.upcoming.loaded && !state.upcoming.loading) loadUpcomingData();
     if (nextTab === 'admin') loadAdminSection(state.admin.subTab);
     if (nextTab === "secret" && !secretItems) loadSecretCatalog();
   }
@@ -6847,6 +7635,11 @@ async function confirmSecretMode() {
       if (playerCtrl.isOpen()) {
         e.preventDefault();
         playerCtrl.close();
+        return;
+      }
+      if (state.upcoming.notifPopoverOpen) {
+        e.preventDefault();
+        closeUpcomingNotifPopover();
         return;
       }
       const modalRoot = document.getElementById('modalRoot');
@@ -6950,6 +7743,16 @@ async function confirmSecretMode() {
     btn.onclick = () => switchTab(btn.dataset.tab);
   });
 
+  const btnBellEl = document.getElementById('btnUpcomingBell');
+  if (btnBellEl) {
+    btnBellEl.onclick = (e) => {
+      e.stopPropagation();
+      toggleUpcomingNotifPopover();
+    };
+  }
+  document.addEventListener('click', () => {
+    if (state.upcoming.notifPopoverOpen) closeUpcomingNotifPopover();
+  });
   const btnRndEl = document.getElementById('btnRandomMovie');
   if (btnRndEl) btnRndEl.onclick = openRandomMovieModal;
   document.getElementById('btnFullscreen').onclick = () => windowOp('fullscreen');
@@ -6989,7 +7792,7 @@ async function confirmSecretMode() {
   }
 
   // Zero-Overhead 60fps Gamepad Engine (Steam Deck / Xbox / DualSense — 0% CPU when disconnected)
-  const GP_FOCUS_SELECTOR = '.nav-item, .bnav-item, .cat-chip, .hero-btn, .movie-card, .ep-btn, .hist-row, .s-row.clickable, .sidebar-user-card, button:not([disabled]), select, input';
+  const GP_FOCUS_SELECTOR = '.nav-item, .bnav-item, .cat-chip, .hero-btn, .movie-card, .up-card, .up-subtab, .up-bell-btn, .ep-btn, .hist-row, .s-row.clickable, .sidebar-user-card, button:not([disabled]), select, input';
   let gpRafId = 0;
   let gpPrevBtns = {};
   let gpActiveDir = null;
@@ -7388,10 +8191,13 @@ async function confirmSecretMode() {
   restoreSavedCustomFonts();
   syncDesktopChrome();
   updateAccountUI();
+  updateUpcomingBellBadge();
   bootstrapAuth();
   loadDiscover();
+  loadUpcomingData();
   checkActiveAnnouncement(false);
   resetHeroAutoTimer();
+  setInterval(checkUpcomingReminders, 5 * 60 * 1000);
   setTimeout(() => checkDesktopForUpdates(false), 600);
   if (!state.prefs.langOnboarded) {
     setTimeout(() => openDesktopLanguageModal(true), 200);

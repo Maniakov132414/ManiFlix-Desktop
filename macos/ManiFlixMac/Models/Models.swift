@@ -921,3 +921,214 @@ struct SeasonalThemeResponse: Codable {
     let iconUrl: String?
     let movies: [MovieItem]?
 }
+
+struct UpcomingCounts: Codable, Hashable {
+    let upcoming: Int?
+    let updating: Int?
+    let available: Int?
+    let hidden: Int?
+}
+
+enum UpcomingStatusTone {
+    case upcoming
+    case soon
+    case updating
+    case available
+}
+
+struct UpcomingItem: Codable, Identifiable, Hashable {
+    let id: String
+    let source: String?
+    let isCustom: Bool?
+    let title: String?
+    let originTitle: String?
+    let enTitle: String?
+    let category: String?
+    let releaseDate: String?
+    let poster: String?
+    let backdrop: String?
+    let overview: String?
+    let genres: [String]?
+    let inVnTheaters: Bool?
+    let trailerKey: String?
+    let trailerUrl: String?
+    let pinned: Bool?
+    let daysUntil: FlexibleInt?
+    let hypeScore: FlexibleInt?
+    let lifecycle: String?
+    let availableSlug: String?
+    let availableAt: Double?
+
+    static func resolveMediaURL(_ raw: String?) -> URL? {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return nil
+        }
+        if raw.hasPrefix("http://") || raw.hasPrefix("https://") {
+            return URL(string: raw)
+        }
+        if raw.hasPrefix("//") {
+            return URL(string: "https:" + raw)
+        }
+        if raw.hasPrefix("/") {
+            return URL(string: "https://phim.maniakov.bond" + raw)
+        }
+        return ImageURLResolver.resolve(raw)
+    }
+
+    var displayPosterURL: URL? {
+        Self.resolveMediaURL(poster) ?? Self.resolveMediaURL(backdrop)
+    }
+
+    var displayBackdropURL: URL? {
+        Self.resolveMediaURL(backdrop) ?? Self.resolveMediaURL(poster)
+    }
+
+    var resolvedTitle: String {
+        let t = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { return t }
+        let orig = (originTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return orig.isEmpty ? "Chưa rõ tên" : orig
+    }
+
+    func localizedPrimaryTitle(_ uiLang: String) -> String {
+        let en = (enTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let orig = (originTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if uiLang == "en" {
+            if !en.isEmpty { return en }
+            if !orig.isEmpty && !TitleLocalizer.isPureCJK(orig) { return orig }
+        }
+        return resolvedTitle
+    }
+
+    func localizedSecondaryTitle(_ uiLang: String) -> String? {
+        let primary = localizedPrimaryTitle(uiLang)
+        let candidates = [originTitle, enTitle, title]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0.caseInsensitiveCompare(primary) != .orderedSame && !TitleLocalizer.isPureCJK($0) }
+        return candidates.first
+    }
+
+    var formattedReleaseDate: String {
+        let s = (releaseDate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = s.split(separator: "-")
+        if parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2 {
+            return "\(parts[2])/\(parts[1])/\(parts[0])"
+        }
+        if parts.count == 2, parts[0].count == 4, parts[1].count == 2, let m = Int(parts[1]) {
+            return "Tháng \(m)/\(parts[0])"
+        }
+        return s.isEmpty ? "Chưa ấn định" : s
+    }
+
+    func categoryLabel(uiLang: String) -> String {
+        switch (category ?? "movie").lowercased() {
+        case "anime": return "Anime"
+        case "series": return uiLang == "en" ? "Series" : "Phim bộ"
+        default: return uiLang == "en" ? "Theaters" : "Chiếu rạp"
+        }
+    }
+
+    func statusBadge(uiLang: String) -> (text: String, tone: UpcomingStatusTone) {
+        let isEn = uiLang == "en"
+        if lifecycle == "available", let slug = availableSlug, !slug.isEmpty {
+            return (isEn ? "Available • Watch now" : "Đã có • Xem ngay", .available)
+        }
+        if lifecycle == "updating" {
+            return (isEn ? "In theaters • Updating" : "Đã ra rạp • Đang cập nhật", .updating)
+        }
+        if let days = daysUntil?.value {
+            if days == 0 { return (isEn ? "Out today" : "Ra mắt hôm nay", .soon) }
+            if days == 1 { return (isEn ? "Out tomorrow" : "Ra mắt ngày mai", .soon) }
+            if days > 1 {
+                let text = isEn ? "In \(days) days" : "Còn \(days) ngày"
+                return (text, days <= 14 ? .soon : .upcoming)
+            }
+        }
+        return (isEn ? "Coming soon" : "Sắp ra mắt", .upcoming)
+    }
+
+    var isPlayableNow: Bool {
+        lifecycle == "available" && !(availableSlug ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var youtubeTrailerURL: URL? {
+        if let key = trailerKey?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
+            return URL(string: "https://www.youtube.com/watch?v=\(key)")
+        }
+        if let rawUrl = trailerUrl?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawUrl.isEmpty,
+           let parsed = URL(string: rawUrl),
+           (parsed.scheme == "https" || parsed.scheme == "http") {
+            return parsed
+        }
+        let queryTitle = (originTitle?.isEmpty == false ? originTitle! : resolvedTitle) + " official trailer"
+        let encoded = queryTitle.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        return URL(string: "https://www.youtube.com/results?search_query=\(encoded)")
+    }
+}
+
+struct UpcomingFeedResponse: Codable {
+    let ok: Bool?
+    let today: String?
+    let updatedAt: Double?
+    let counts: UpcomingCounts?
+    let upcoming: [UpcomingItem]?
+    let updating: [UpcomingItem]?
+    let available: [UpcomingItem]?
+}
+
+struct UpcomingDetailResponse: Codable {
+    let ok: Bool?
+    let item: UpcomingItem?
+    let error: String?
+}
+
+struct UpcomingReminderRecord: Codable, Identifiable, Hashable {
+    let id: String
+    let title: String
+    let poster: String
+    let releaseDate: String
+    let category: String
+    let addedAt: Double
+
+    func toFallbackUpcomingItem(liveStatus: UpcomingReminderStatus? = nil) -> UpcomingItem {
+        UpcomingItem(
+            id: id,
+            source: nil,
+            isCustom: nil,
+            title: title,
+            originTitle: nil,
+            enTitle: nil,
+            category: category,
+            releaseDate: releaseDate,
+            poster: poster,
+            backdrop: poster,
+            overview: nil,
+            genres: nil,
+            inVnTheaters: nil,
+            trailerKey: nil,
+            trailerUrl: nil,
+            pinned: nil,
+            daysUntil: liveStatus?.daysUntil,
+            hypeScore: nil,
+            lifecycle: liveStatus?.lifecycle ?? "upcoming",
+            availableSlug: liveStatus?.availableSlug,
+            availableAt: nil
+        )
+    }
+}
+
+struct UpcomingReminderStatus: Codable, Hashable {
+    let lifecycle: String?
+    let availableSlug: String?
+    let releaseDate: String?
+    let daysUntil: FlexibleInt?
+    let title: String?
+    let poster: String?
+}
+
+struct UpcomingCheckRemindersResponse: Codable {
+    let ok: Bool?
+    let today: String?
+    let statuses: [String: UpcomingReminderStatus]?
+}
