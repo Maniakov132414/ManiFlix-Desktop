@@ -185,6 +185,8 @@ struct UpcomingDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var item: UpcomingItem
+    @State private var loadingTrailer = true
+    @State private var trailerURL: URL?
 
     init(initialItem: UpcomingItem, onOpenMovieSlug: @escaping (String) -> Void) {
         self.initialItem = initialItem
@@ -345,11 +347,13 @@ struct UpcomingDetailSheet: View {
                                 .buttonStyle(.plain)
                             }
 
-                            if let ytUrl = item.youtubeTrailerURL {
+                            if loadingTrailer {
+                                ProgressView().controlSize(.small)
+                            } else if let ytUrl = trailerURL ?? item.youtubeSearchURL {
                                 Button {
                                     NSWorkspace.shared.open(ytUrl)
                                 } label: {
-                                    Label(prefs.tr("Mở Trailer trên YouTube", "Watch Trailer on YouTube"), systemImage: "play.rectangle.fill")
+                                    Label(trailerURL == nil ? prefs.tr("Tìm trailer trên YouTube", "Search YouTube for a trailer") : prefs.tr("Mở trailer trên YouTube", "Watch trailer on YouTube"), systemImage: "play.rectangle.fill")
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundColor(ManiFlixTheme.primaryText(colorScheme))
                                         .padding(.horizontal, 14)
@@ -368,10 +372,16 @@ struct UpcomingDetailSheet: View {
         .frame(width: 620, height: 520)
         .background(ManiFlixTheme.surface(scheme: colorScheme))
         .task(id: initialItem.id) {
-            if let res = try? await ManiFlixAPI.shared.fetchUpcomingDetail(id: initialItem.id),
-               let detailed = res.item {
+            loadingTrailer = true
+            let res = try? await ManiFlixAPI.shared.fetchUpcomingDetail(id: initialItem.id)
+            guard !Task.isCancelled else { return }
+            if let detailed = res?.item, detailed.id == initialItem.id {
                 self.item = detailed
+                trailerURL = detailed.youtubeTrailerURL
+            } else {
+                trailerURL = nil
             }
+            loadingTrailer = false
         }
     }
 }

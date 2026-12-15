@@ -185,7 +185,7 @@ final class ManiFlixAPI {
             req.cachePolicy = .reloadIgnoringLocalCacheData
         }
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("ManiFlix-Desktop/3.4.3", forHTTPHeaderField: "User-Agent")
 
         if let token = token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -412,7 +412,7 @@ final class ManiFlixAPI {
         metaReq.cachePolicy = .reloadIgnoringLocalCacheData
         metaReq.timeoutInterval = 8
         metaReq.setValue("application/json", forHTTPHeaderField: "Accept")
-        metaReq.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
+        metaReq.setValue("ManiFlix-Desktop/3.4.3", forHTTPHeaderField: "User-Agent")
 
         do {
             let (metaData, metaResp) = try await session.data(for: metaReq)
@@ -437,7 +437,7 @@ final class ManiFlixAPI {
 
             var iconReq = URLRequest(url: iconURL)
             iconReq.timeoutInterval = 10
-            iconReq.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
+            iconReq.setValue("ManiFlix-Desktop/3.4.3", forHTTPHeaderField: "User-Agent")
 
             let (imgData, imgResp) = try await session.data(for: iconReq)
             guard let imgHTTP = imgResp as? HTTPURLResponse,
@@ -584,7 +584,7 @@ final class ManiFlixAPI {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-            req.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
+            req.setValue("ManiFlix-Desktop/3.4.3", forHTTPHeaderField: "User-Agent")
             let t0 = CFAbsoluteTimeGetCurrent()
             let (_, response) = try await session.data(for: req)
             let ms = max(1.0, (CFAbsoluteTimeGetCurrent() - t0) * 1000.0)
@@ -644,7 +644,7 @@ final class ManiFlixAPI {
                     var req = URLRequest(url: url)
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-                    req.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlix-Desktop/3.4.3", forHTTPHeaderField: "User-Agent")
                     let (asyncBytes, response) = try await session.bytes(for: req)
                     guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                         throw APIError.badStatus((response as? HTTPURLResponse)?.statusCode ?? 0, "Download probe error")
@@ -708,7 +708,7 @@ final class ManiFlixAPI {
                     req.httpMethod = "POST"
                     req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
                     req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                    req.setValue("ManiFlix-Desktop/3.4.0", forHTTPHeaderField: "User-Agent")
+                    req.setValue("ManiFlix-Desktop/3.4.3", forHTTPHeaderField: "User-Agent")
                     let start = CFAbsoluteTimeGetCurrent()
                     let (_, response) = try await session.upload(for: req, from: payload)
                     let end = CFAbsoluteTimeGetCurrent()

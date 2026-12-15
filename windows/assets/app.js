@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = '3.4.0';
-  const APP_BUILD = 340;
+  const APP_VERSION = '3.4.3';
+  const APP_BUILD = 343;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
   const VALID_SEASONS = ['newyear', 'christmas', 'tet', 'valentine', 'hungkings', 'reunification', 'nationalday', 'midautumn', 'halloween'];
@@ -3687,6 +3687,106 @@
     `;
   }
 
+  function upcomingTrailerKeys(detail) {
+    const keys = Array.isArray(detail?.trailerKeys) ? detail.trailerKeys : [];
+    // A checked empty list supersedes stale links on cards and saved reminders.
+    if (detail?.trailerChecked === true && !keys.length) return [];
+    const ids = keys.length ? keys : [detail?.trailerKey];
+    return [...new Set(ids.filter(k => typeof k === 'string' && /^[\w-]{11}$/.test(k)))].slice(0, 4);
+  }
+
+  function attachUpcomingTrailer(root, detail) {
+    const box = root.querySelector('.up-trailer-box');
+    const status = root.querySelector('#upTrailerStatus');
+    const button = root.querySelector('#btnUpModalYt');
+    const label = button.querySelector('span');
+    const search = root.querySelector('#btnUpModalYtFallback');
+    const keys = upcomingTrailerKeys(detail);
+    const host = 'https://www.youtube-nocookie.com';
+    let disposePlayer = () => {};
+
+    function offerLink(key) {
+      label.textContent = key ? tr('Mở trailer trên YouTube', 'Open trailer on YouTube') : search.textContent;
+      button.onclick = key ? () => openExternalUrl('https://www.youtube.com/watch?v=' + key) : search.onclick;
+    }
+
+    function fallback(externalKey = '') {
+      box.hidden = true;
+      status.textContent = externalKey
+        ? tr('Không thể phát trailer trong ứng dụng.', 'Unable to play the trailer in this app.')
+        : tr('Chưa có trailer khả dụng.', 'No trailer available.');
+      offerLink(externalKey);
+      search.classList.toggle('hidden', !externalKey);
+    }
+
+    if (!keys.length) return fallback();
+    // The native Linux scheme cannot provide an HTTP origin to YouTube.
+    if (!/^https?:\/\//.test(location.origin)) {
+      return fallback(keys[0]);
+    }
+
+    function next() {
+      const key = keys.shift();
+      if (!key) return fallback();
+      offerLink(key);
+      box.hidden = false;
+      const frame = document.createElement('iframe');
+      frame.title = 'Trailer';
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.allow = 'autoplay; encrypted-media; gyroscope; picture-in-picture';
+      frame.allowFullscreen = true;
+      frame.src = host + '/embed/' + key + '?enablejsapi=1&rel=0&origin=' + encodeURIComponent(location.origin);
+
+      // Keep remote scripts inside the player frame, outside the native app context.
+      const post = message => frame.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...message }), host);
+      function listen() {
+        post({ event: 'listening' });
+        post({ event: 'command', func: 'addEventListener', args: ['onError'] });
+      }
+      function failed(code) {
+        if (!frame.isConnected) return;
+        disposePlayer();
+        // Deleted videos can also report 'embedding disabled' (150).
+        // Keep a direct watch link only for client/connection failures.
+        if (code === 153 || code === 'connection') fallback(key);
+        else next();
+      }
+      function receive(event) {
+        if (event.origin !== host || event.source !== frame.contentWindow || !frame.isConnected) return;
+        let msg;
+        try { msg = JSON.parse(event.data); } catch { return; }
+        if (msg?.event === 'onError') failed(Number(msg.info));
+        if (msg?.event === 'onReady') {
+          clearTimeout(timeout);
+          clearInterval(handshake);
+          frame.onload = null;
+          status.textContent = 'Trailer';
+        }
+      }
+      const timeout = setTimeout(() => failed('connection'), 8000);
+      const handshake = setInterval(listen, 350);
+      window.addEventListener('message', receive);
+      frame.onload = listen;
+      frame.onerror = () => failed('connection');
+      box.appendChild(frame);
+      disposePlayer = () => {
+        clearTimeout(timeout);
+        clearInterval(handshake);
+        window.removeEventListener('message', receive);
+        frame.onload = frame.onerror = null;
+        frame.remove();
+      };
+    }
+    // Escape, gamepad back, and other modals can all replace the root directly.
+    const observer = new MutationObserver(() => {
+      if (box.isConnected) return;
+      observer.disconnect();
+      disposePlayer();
+    });
+    observer.observe(root, { childList: true });
+    next();
+  }
+
   async function openUpcomingDetailModal(item) {
     if (!item || !item.id) return;
     const root = document.getElementById('modalRoot');
@@ -3705,12 +3805,6 @@
       const poster = resolveUpcomingImg(it.poster);
       const backdrop = resolveUpcomingImg(it.backdrop || it.poster);
       const activeRem = isUpcomingReminded(it.id);
-      const ytUrl = it.trailerKey
-        ? `https://www.youtube.com/watch?v=${encodeURIComponent(it.trailerKey)}`
-        : (it.trailerUrl && /^https?:\/\//i.test(it.trailerUrl)
-            ? it.trailerUrl
-            : `https://www.youtube.com/results?search_query=${encodeURIComponent((it.originTitle || it.title || '') + ' official trailer')}`);
-
       const noticeHtml = (it.lifecycle === 'available' && it.availableSlug)
         ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#a7f3d0;font-size:12.5px;font-weight:700">${tr('Kho phim ManiFlix đã có bản xem đầy đủ — bấm nút bên dưới để xem ngay!', 'Now streaming on ManiFlix — click below to watch now!')}</div>`
         : (it.lifecycle === 'updating'
@@ -3744,19 +3838,12 @@
                   : `<button type="button" id="btnUpModalRemind" class="${activeRem ? 'btn-accent' : 'btn-glass'}" style="${activeRem ? '' : 'color:var(--text-primary)'}">${svgIcon(activeRem ? 'bellFill' : 'bell', 14)}<span>${activeRem ? tr('Đang nhắc lịch (Bấm để hủy)', 'Reminded (Click to cancel)') : tr('Nhắc tôi khi có phim', 'Remind me')}</span></button>`}
                 <button type="button" id="btnUpModalYt" class="btn-glass" style="color:var(--text-primary)">
                   ${svgIcon('youtube', 15)}
-                  <span>${tr('Mở Trailer trên YouTube', 'Open Trailer on YouTube')}</span>
+                  <span>${tr('Tìm trailer trên YouTube', 'Search YouTube for a trailer')}</span>
                 </button>
               </div>
-              <div style="font-size:11.5px;font-weight:800;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px">${tr('Trailer Chính Thức', 'Official Trailer')}</div>
-              <div class="up-trailer-box">
-                ${it.trailerKey
-                  ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(it.trailerKey)}?rel=0" title="Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`
-                  : `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#94a3b8;padding:18px;text-align:center">
-                       ${svgIcon('youtube', 32)}
-                       <div style="font-size:12.5px">${tr('Đang tìm trailer hoặc phim chưa công bố trailer YouTube.', 'Trailer not embedded yet.')}</div>
-                       <button type="button" id="btnUpModalYtFallback" class="tb-btn">${tr('Tìm Trailer trên YouTube →', 'Search Trailer on YouTube →')}</button>
-                     </div>`}
-              </div>
+              <div id="upTrailerStatus" role="status" style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:8px">${tr('Đang kiểm tra trailer…', 'Checking trailer availability…')}</div>
+              <button type="button" id="btnUpModalYtFallback" class="tb-btn hidden">${tr('Tìm trailer trên YouTube', 'Search YouTube for a trailer')}</button>
+              <div class="up-trailer-box" hidden></div>
             </div>
           </div>
         </div>
@@ -3779,24 +3866,26 @@
       if (remBtn) {
         remBtn.onclick = () => toggleUpcomingReminder(state.upcoming.modalItem || it);
       }
-      const ytBtn = document.getElementById('btnUpModalYt');
-      if (ytBtn) ytBtn.onclick = () => openExternalUrl(ytUrl);
-      const ytFb = document.getElementById('btnUpModalYtFallback');
-      if (ytFb) ytFb.onclick = () => openExternalUrl(ytUrl);
+      const query = (it.originTitle || it.title || '') + ' official trailer';
+      const searchUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16));
+      const search = () => openExternalUrl(searchUrl);
+      document.getElementById('btnUpModalYt').onclick = search;
+      document.getElementById('btnUpModalYtFallback').onclick = search;
     };
 
     drawModal(state.upcoming.modalItem);
-
+    const backdrop = document.getElementById('upDetailBackdrop');
+    let detail;
     try {
       const json = await api(`/api/upcoming/detail?id=${encodeURIComponent(item.id)}`, { timeoutMs: 14000 });
-      if (json?.item && state.upcoming.modalItem?.id === item.id && document.getElementById('upDetailBackdrop')) {
-        const prevKey = state.upcoming.modalItem.trailerKey;
-        state.upcoming.modalItem = json.item;
-        if (json.item.trailerKey !== prevKey || (json.item.overview && !item.overview)) {
-          drawModal(json.item);
-        }
-      }
+      if (json?.item?.id === item.id) detail = json.item;
     } catch {}
+    if (!backdrop.isConnected) return;
+    if (detail) {
+      state.upcoming.modalItem = detail;
+      if (detail.overview && !item.overview) drawModal(detail);
+    }
+    attachUpcomingTrailer(root, detail);
   }
 
   async function loadMovieCommunity(slug) {

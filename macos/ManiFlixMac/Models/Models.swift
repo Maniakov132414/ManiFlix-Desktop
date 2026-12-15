@@ -1052,18 +1052,16 @@ struct UpcomingItem: Codable, Identifiable, Hashable {
     }
 
     var youtubeTrailerURL: URL? {
-        if let key = trailerKey?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
-            return URL(string: "https://www.youtube.com/watch?v=\(key)")
-        }
-        if let rawUrl = trailerUrl?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !rawUrl.isEmpty,
-           let parsed = URL(string: rawUrl),
-           (parsed.scheme == "https" || parsed.scheme == "http") {
-            return parsed
-        }
-        let queryTitle = (originTitle?.isEmpty == false ? originTitle! : resolvedTitle) + " official trailer"
-        let encoded = queryTitle.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        return URL(string: "https://www.youtube.com/results?search_query=\(encoded)")
+        guard let key = trailerKey?.trimmingCharacters(in: .whitespacesAndNewlines),
+              key.utf8.count == 11, key.range(of: #"^[a-zA-Z0-9_-]{11}$"#, options: .regularExpression) != nil else { return nil }
+        return URL(string: "https://www.youtube.com/watch?v=\(key)")
+    }
+
+    var youtubeSearchURL: URL? {
+        let title = originTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var url = URLComponents(string: "https://www.youtube.com/results")
+        url?.queryItems = [URLQueryItem(name: "search_query", value: (title.isEmpty ? resolvedTitle : title) + " official trailer")]
+        return url?.url
     }
 }
 

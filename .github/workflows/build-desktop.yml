@@ -204,7 +204,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 3.4.0
+          Version: 3.4.3
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +271,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v3.4.0
+    name: Publish GitHub Release v3.4.3
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -289,17 +289,16 @@ jobs:
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Publish Release v3.4.0
+      - name: Publish Release v3.4.3
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.4.0
-          name: ManiFlix Desktop v3.4.0
+          tag_name: v3.4.3
+          name: ManiFlix Desktop v3.4.3
           body: |
-            ## ManiFlix Desktop v3.4.0 (Build 340 — Windows, macOS, Linux & Steam Deck)
-            - Mở trang chi tiết phim nhanh hơn: phần thông tin chính và danh sách tập hiện ra ngay, các phần liên quan tải ngầm phía sau kèm nút thử lại khi mạng chập chờn.
-            - Thêm mục Sắp chiếu (Phim Sắp Tới) trên Trang chủ và thanh điều hướng với 4 nhóm theo dõi, lọc theo Chiếu rạp / Anime / Phim bộ và sắp xếp theo độ chú ý hoặc ngày ra mắt.
-            - Xem trước trailer YouTube ngay trong cửa sổ chi tiết, đặt nhắc lịch có thông báo hệ thống trên macOS, Windows và Linux, và bấm Xem phim ngay khi phim vừa có bản phát.
-            - **Bản cài đặt**: `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
+            ## ManiFlix Desktop v3.4.3 (Build 343 — Windows, macOS, Linux & Steam Deck)
+            - Windows và Linux cập nhật liên kết trailer khi mở mục Sắp chiếu. Trình phát chuyển sang video dự phòng khi YouTube báo lỗi.
+            - Trên macOS, nút mở trailer chờ cập nhật liên kết. Nếu chưa có trailer khả dụng, bạn có thể tìm theo tên phim trên YouTube.
+            - **Bản cài đặt** `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
           files: |
             release-assets/ManiFlix.exe
             release-assets/ManiFlix-macOS.dmg
