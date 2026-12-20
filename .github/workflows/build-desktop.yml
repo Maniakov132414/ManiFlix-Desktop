@@ -2,7 +2,7 @@ name: Build ManiFlix Desktop (Windows + macOS + Linux)
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, preview/film-recommendations ]
   workflow_dispatch:
 
 permissions:
@@ -204,7 +204,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 3.4.3
+          Version: 3.5.0~beta1
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +271,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v3.4.3
+    name: Publish GitHub Release v3.5.0-beta.1
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -289,22 +289,21 @@ jobs:
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Publish Release v3.4.3
+      - name: Publish Release v3.5.0-beta.1
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.4.3
-          name: ManiFlix Desktop v3.4.3
+          tag_name: v3.5.0-beta.1
+          name: ManiFlix Desktop v3.5.0-beta.1
           body: |
-            ## ManiFlix Desktop v3.4.3 (Build 343 — Windows, macOS, Linux & Steam Deck)
-            - Windows và Linux cập nhật liên kết trailer khi mở mục Sắp chiếu. Trình phát chuyển sang video dự phòng khi YouTube báo lỗi.
-            - Trên macOS, nút mở trailer chờ cập nhật liên kết. Nếu chưa có trailer khả dụng, bạn có thể tìm theo tên phim trên YouTube.
+            Bản thử cho Windows, macOS, Linux và Steam Deck. Phần đề xuất lấy phim tương tự với phim đang xem, lọc phim bị ẩn và loại trừ bản trùng.
             - **Bản cài đặt** `ManiFlix.exe` (Windows), `ManiFlix-macOS.dmg` (macOS), `ManiFlix-Linux-x86_64.AppImage` (Linux Universal & Steam Deck), `ManiFlix-Linux-amd64.deb` (Ubuntu / Debian).
           files: |
             release-assets/ManiFlix.exe
             release-assets/ManiFlix-macOS.dmg
             release-assets/ManiFlix-Linux-x86_64.AppImage
             release-assets/ManiFlix-Linux-amd64.deb
-          overwrite_files: true
-          make_latest: true
+          overwrite_files: false
+          make_latest: false
+          prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

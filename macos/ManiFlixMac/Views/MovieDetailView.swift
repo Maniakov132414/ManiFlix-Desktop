@@ -622,13 +622,15 @@ struct MovieDetailView: View {
                           !Task.isCancelled else { return nil }
                     return .franchise(fr)
                 }
-                if let gSlug, !gSlug.isEmpty {
-                    group.addTask {
-                        guard let rel = try? await ManiFlixAPI.shared.fetchGenre(slug: gSlug, page: 1),
-                              !Task.isCancelled else { return nil }
-                        let filtered = Array((rel.items ?? []).filter { $0.slug != currentSlug }.prefix(12))
-                        return .related(filtered)
+                group.addTask {
+                    let result = try? await ManiFlixAPI.shared.fetchRecommendations(context: currentSlug)
+                    guard !Task.isCancelled else { return nil }
+                    var items = result?.items ?? []
+                    if items.isEmpty, let gSlug, !gSlug.isEmpty {
+                        let fallback = try? await ManiFlixAPI.shared.fetchGenre(slug: gSlug, page: 1)
+                        items = fallback?.items ?? []
                     }
+                    return .related(items)
                 }
 
                 for await result in group {
@@ -642,7 +644,11 @@ struct MovieDetailView: View {
                         self.franchiseMeta = fr
                         self.franchiseSeasons = TitleLocalizer.sortFranchiseSeasons(fr.seasons ?? [], baseTitle: fr.baseTitle)
                     case .related(let items):
-                        self.relatedMovies = items
+                        var seen = Set<String>()
+                        self.relatedMovies = Array(items.filter {
+                            !$0.slug.isEmpty && $0.slug != currentSlug &&
+                            !appState.isBlocked(slug: $0.slug) && seen.insert($0.slug).inserted
+                        }.prefix(12))
                     }
                 }
             }

@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = '3.4.3';
-  const APP_BUILD = 343;
+  const APP_VERSION = '3.5.0-beta.1';
+  const APP_BUILD = 350;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
   const VALID_SEASONS = ['newyear', 'christmas', 'tet', 'valentine', 'hungkings', 'reunification', 'nationalday', 'midautumn', 'halloween'];
@@ -3906,6 +3906,28 @@
     } catch {}
   }
 
+  async function loadRelatedFilms(slug, genre) {
+    const routes = [`/api/recommendations?context=${encodeURIComponent(slug)}&limit=20`];
+    if (genre) routes.push(`/api/the-loai?slug=${encodeURIComponent(genre)}&page=1`);
+    for (const url of routes) {
+      const response = await api(url, {timeoutMs: 10000}).catch(() => null);
+      if (state.detailSlug !== slug) return [];
+      if (!Array.isArray(response?.items)) continue;
+      const seen = new Set();
+      const picks = response.items.filter(m => {
+        if (!m?.slug || m.slug === slug || isBlocked(m.slug) || seen.has(m.slug)) return false;
+        const title = (m.origin_name || m.name || '').trim().toLowerCase();
+        const key = m.type === 'single' && title && m.year ? `work:${title}|${m.year}` : null;
+        if (key && seen.has(key)) return false;
+        seen.add(m.slug);
+        if (key) seen.add(key);
+        return true;
+      });
+      if (picks.length) return picks.slice(0, 10);
+    }
+    return [];
+  }
+
   async function openDetail(slug) {
     state.detailSlug = slug;
     state.detailLoading = true;
@@ -3952,19 +3974,14 @@
 
       loadMovieCommunity(slug);
 
-      const gSlug = res.movie?.category?.[0]?.slug;
-      if (gSlug) {
-        api(`/api/the-loai?slug=${encodeURIComponent(gSlug)}&page=1`, { timeoutMs: 14000 })
-          .then(r => {
-            if (state.detailSlug !== slug || !r) return;
-            state.detailRelated = (r.items || []).filter(i => i.slug !== slug).slice(0, 10);
-            const activeId = document.activeElement && document.activeElement.id;
-            if (activeId !== 'commentTextInput' && activeId !== 'commentAuthorInput' && activeId !== 'epSearchInput') {
-              render();
-            }
-          })
-          .catch(() => {});
-      }
+      loadRelatedFilms(slug, res.movie?.category?.[0]?.slug)
+        .then(items => {
+          if (state.detailSlug !== slug || !items.length) return;
+          state.detailRelated = items;
+          const activeId = document.activeElement?.id;
+          if (!['commentTextInput','commentAuthorInput','epSearchInput'].includes(activeId)) render();
+        })
+        .catch(() => {});
     } catch (e) {
       if (state.detailSlug !== slug) return;
       state.detailLoading = false;
