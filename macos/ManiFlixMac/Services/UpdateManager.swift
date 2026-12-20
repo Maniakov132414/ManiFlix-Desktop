@@ -29,7 +29,9 @@ final class UpdateManager: ObservableObject {
     private let versionEndpoint = "https://phim.maniakov.bond/api/desktop/version"
 
     static var currentVersionString: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.5.0"
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.5.0"
+        guard let suffix = Bundle.main.infoDictionary?["ManiFlixPrerelease"] as? String, !suffix.isEmpty else { return version }
+        return version + "-" + suffix
     }
 
     static var currentBuildString: String {
@@ -117,8 +119,10 @@ final class UpdateManager: ObservableObject {
     }
 
     static func compareSemver(_ a: String, _ b: String) -> Int {
-        let pa = normalizedVersion(a).split(separator: ".").map { Int($0) ?? 0 }
-        let pb = normalizedVersion(b).split(separator: ".").map { Int($0) ?? 0 }
+        let lhs = normalizedVersion(a).components(separatedBy: "+")[0].components(separatedBy: "-")
+        let rhs = normalizedVersion(b).components(separatedBy: "+")[0].components(separatedBy: "-")
+        let pa = lhs[0].split(separator: ".").map { Int($0) ?? 0 }
+        let pb = rhs[0].split(separator: ".").map { Int($0) ?? 0 }
         let len = max(pa.count, pb.count, 3)
         for i in 0..<len {
             let va = i < pa.count ? pa[i] : 0
@@ -126,6 +130,8 @@ final class UpdateManager: ObservableObject {
             if va > vb { return 1 }
             if va < vb { return -1 }
         }
-        return 0
+        if lhs.count == 1 { return rhs.count == 1 ? 0 : 1 }
+        if rhs.count == 1 { return -1 }
+        return lhs[1].compare(rhs[1], options: .numeric).rawValue
     }
 }

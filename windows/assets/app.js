@@ -6684,8 +6684,10 @@ async function confirmSecretMode() {
   const UPDATE_SNOOZE_MS = 24 * 60 * 60 * 1000;
 
   function compareSemver(a, b) {
-    const pa = String(a || '0').replace(/^v/i, '').split('.').map(x => parseInt(x, 10) || 0);
-    const pb = String(b || '0').replace(/^v/i, '').split('.').map(x => parseInt(x, 10) || 0);
+    const [av, preA] = String(a || '0').replace(/^v/i, '').split('+')[0].split('-');
+    const [bv, preB] = String(b || '0').replace(/^v/i, '').split('+')[0].split('-');
+    const pa = av.split('.').map(x => parseInt(x, 10) || 0);
+    const pb = bv.split('.').map(x => parseInt(x, 10) || 0);
     const len = Math.max(pa.length, pb.length, 3);
     for (let i = 0; i < len; i++) {
       const va = pa[i] || 0;
@@ -6693,7 +6695,10 @@ async function confirmSecretMode() {
       if (va > vb) return 1;
       if (va < vb) return -1;
     }
-    return 0;
+    if (preA === preB) return 0;
+    if (!preA) return 1;
+    if (!preB) return -1;
+    return preA.localeCompare(preB, 'en', { numeric: true });
   }
 
   function formatSizeMb(bytes) {
