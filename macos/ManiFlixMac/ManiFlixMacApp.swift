@@ -4,6 +4,7 @@ import AppKit
 enum MacTab: String, CaseIterable, Identifiable {
     case discover = "Trang chủ"
     case search = "Tìm kiếm"
+    case music = "Nhạc"
     case library = "Tủ phim"
     case upcoming = "Sắp chiếu"
     case secret = "Bí mật"
@@ -15,6 +16,7 @@ enum MacTab: String, CaseIterable, Identifiable {
         switch self {
         case .discover: return "play.square.stack"
         case .search: return "magnifyingglass"
+        case .music: return "music.note.list"
         case .library: return "bookmark"
         case .upcoming: return "calendar"
         case .secret: return "lock"
@@ -102,6 +104,8 @@ struct MacRootShell: View {
                             Label(tab.rawValue, systemImage: tab.icon)
                                 .tag(tab)
                         }
+                        .listStyle(.sidebar)
+                        .navigationSplitViewColumnWidth(min: 190, ideal: 230, max: 300)
                         .navigationTitle("ManiFlix")
                         .safeAreaInset(edge: .bottom) {
                             VStack(alignment: .leading, spacing: 6) {
@@ -208,6 +212,7 @@ struct MacRootShell: View {
         switch tab {
         case .discover: DiscoverView()
         case .search: CatalogSearchView()
+        case .music: MusicSurface().onAppear { if let engine = appState.activeEngine, engine.isPlaying { engine.togglePlayPause() } }
         case .library: LibraryView()
         case .upcoming: UpcomingScheduleView()
         case .secret: SecretCatalogView()
@@ -290,7 +295,7 @@ struct MacRootShell: View {
     }
 
     private var phoneCapsuleTabs: [MacTab] {
-        var list: [MacTab] = [.discover, .upcoming, .library]
+        var list: [MacTab] = [.discover, .music, .upcoming, .library]
         if appState.secretMode { list.append(.secret) }
         if appState.isAdmin { list.append(.admin) }
         list.append(.settings)

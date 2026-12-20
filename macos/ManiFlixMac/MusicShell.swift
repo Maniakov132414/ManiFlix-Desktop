@@ -1,0 +1,108 @@
+import SwiftUI
+import WebKit
+
+#if os(iOS)
+struct ManiFlixMusicView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var waiting = AppState.shared.activeEngine != nil
+    @ObservedObject private var prefs = AppPreferences.shared
+
+    var body: some View {
+        Group {
+            if waiting { Color.clear } else { MusicSurface() }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(prefs.tr("Nghe nhạc", "Music"))
+        .alert(prefs.tr("Dừng phim để nghe nhạc?", "Stop the movie to play music?"),
+               isPresented: $waiting) {
+            Button(prefs.tr("Nghe nhạc", "Play music")) { AppState.shared.stopPlaybackCompletely() }
+            Button(prefs.tr("Hủy", "Cancel"), role: .cancel) { dismiss() }
+        }
+    }
+}
+#endif
+
+@MainActor
+final class MusicNavigation: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    private let stateKey = "mf.music.snapshot.v1"
+
+    func makePlayer() -> WKWebView {
+        let config = WKWebViewConfiguration()
+        #if os(iOS)
+        config.allowsInlineMediaPlayback = true
+        #endif
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let scripts = config.userContentController
+        scripts.add(self, name: "musicSnapshot")
+        if let data = UserDefaults.standard.data(forKey: stateKey) {
+            let restore = "window.mfSaved=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('\(data.base64EncodedString())'),c=>c.charCodeAt(0))))"
+            scripts.addUserScript(WKUserScript(source: restore, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        #if os(iOS)
+        let english = AppPreferences.shared.tr("vi", "en") == "en"
+        scripts.addUserScript(WKUserScript(source: "window.mfEnglish=\(english)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = self
+        #if os(iOS)
+        web.isOpaque = false
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.bounces = false
+        #endif
+        if let file = Bundle.main.url(forResource: "Music", withExtension: "html"),
+           let html = try? String(contentsOf: file, encoding: .utf8) {
+            web.loadHTMLString(html, baseURL: URL(string: "https://phim.maniakov.bond/Music"))
+        }
+        return web
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, message.name == "musicSnapshot",
+              let raw = message.body as? String, raw.utf8.count < 2_000_000,
+              let data = raw.data(using: .utf8),
+              (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { return }
+        UserDefaults.standard.set(data, forKey: stateKey)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let url = action.request.url
+        if action.targetFrame?.isMainFrame == false {
+            decisionHandler(.allow)
+        } else if action.navigationType == .other &&
+                    (url?.absoluteString == "about:blank" || (url?.host == "phim.maniakov.bond" && url?.path == "/Music")) {
+            decisionHandler(.allow)
+        } else {
+            decisionHandler(.cancel)
+        }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if let file = Bundle.main.url(forResource: "Music", withExtension: "html"),
+           let html = try? String(contentsOf: file, encoding: .utf8) {
+            webView.loadHTMLString(html, baseURL: URL(string: "https://phim.maniakov.bond/Music"))
+        }
+    }
+}
+
+#if os(iOS)
+struct MusicSurface: UIViewRepresentable {
+    func makeCoordinator() -> MusicNavigation { MusicNavigation() }
+    func makeUIView(context: Context) -> WKWebView { context.coordinator.makePlayer() }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+    static func dismantleUIView(_ view: WKWebView, coordinator: MusicNavigation) {
+        view.evaluateJavaScript("window.mfSuspend?.()")
+        view.pauseAllMediaPlayback(completionHandler: nil)
+    }
+}
+#else
+struct MusicSurface: NSViewRepresentable {
+    func makeCoordinator() -> MusicNavigation { MusicNavigation() }
+    func makeNSView(context: Context) -> WKWebView { context.coordinator.makePlayer() }
+    func updateNSView(_ view: WKWebView, context: Context) {}
+    static func dismantleNSView(_ view: WKWebView, coordinator: MusicNavigation) {
+        view.evaluateJavaScript("window.mfSuspend?.()")
+        view.pauseAllMediaPlayback(completionHandler: nil)
+    }
+}
+#endif

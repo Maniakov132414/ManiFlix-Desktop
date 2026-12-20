@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = '3.5.0-beta.1';
+  const APP_VERSION = '3.5.0-beta.2';
   const APP_BUILD = 350;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
@@ -7090,6 +7090,10 @@ async function confirmSecretMode() {
       mc.innerHTML = renderDiscover();
     } else if (state.tab === 'search') {
       mc.innerHTML = renderSearch();
+    } else if (state.tab === 'music') {
+      if (!mc.querySelector('#musicFrame')) {
+        mc.innerHTML = '<iframe id="musicFrame" title="Nhạc" src="/Music" allow="autoplay; fullscreen" style="display:block;width:100%;height:calc(100vh - 110px);border:0"></iframe>';
+      }
     } else if (state.tab === 'library') {
       mc.innerHTML = renderLibrary();
     } else if (state.tab === 'upcoming') {
@@ -7674,7 +7678,7 @@ async function confirmSecretMode() {
   }
 
   function sidebarTabs() {
-    const tabs = ['discover', 'search', 'library', 'upcoming', 'monitor'];
+    const tabs = ['discover', 'search', 'music', 'library', 'upcoming', 'monitor'];
     if (secretEnabled) tabs.push('secret');
     if (isAdminUser(state.user)) tabs.push('admin');
     return [...tabs, 'settings'];

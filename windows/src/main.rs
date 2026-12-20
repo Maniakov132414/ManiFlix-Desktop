@@ -403,6 +403,7 @@ fn handle_custom_protocol(
 
     match path {
         "" | "/" | "/index.html" => static_asset("text/html; charset=utf-8", INDEX_HTML.as_bytes()),
+        "/Music" => static_asset("text/html; charset=utf-8", include_bytes!("../assets/Music.html")),
         "/assets/styles.css" => static_asset("text/css; charset=utf-8", STYLES_CSS.as_bytes()),
         "/assets/app.js" => static_asset("application/javascript; charset=utf-8", APP_JS.as_bytes()),
         "/assets/hls.min.js" => {
