@@ -28,6 +28,7 @@ final class MusicNavigation: NSObject, WKNavigationDelegate, WKScriptMessageHand
 
     func makePlayer() -> WKWebView {
         let config = WKWebViewConfiguration()
+        if #available(macOS 12.3, *) { config.preferences.isElementFullscreenEnabled = true }
         #if os(iOS)
         config.allowsInlineMediaPlayback = true
         #endif

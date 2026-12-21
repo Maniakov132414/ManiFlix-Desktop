@@ -35,7 +35,7 @@ final class UpdateManager: ObservableObject {
     }
 
     static var currentBuildString: String {
-        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "351"
+        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "352"
     }
 
     private init() {}

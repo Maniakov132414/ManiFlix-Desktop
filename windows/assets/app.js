@@ -1,5 +1,17 @@
 (() => {
-  const APP_VERSION = '3.5.0-beta.2';
+  // The embedded player owns its clock. Never remount it on a fullscreen transition.
+  window.addEventListener('message', event => {
+    const frame = document.getElementById('musicFrame');
+    if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin ||
+        typeof event.data?.mfCinema !== 'boolean') return;
+    const expanded = event.data.mfCinema;
+    Object.assign(frame.style, {
+      position: expanded ? 'fixed' : '', inset: expanded ? '0' : '',
+      zIndex: expanded ? '2147483600' : '', width: expanded ? '100vw' : '100%',
+      height: expanded ? '100vh' : 'calc(100vh - 110px)'
+    });
+  });
+  const APP_VERSION = '3.5.0-beta.3';
   const APP_BUILD = 350;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
