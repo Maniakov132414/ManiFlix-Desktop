@@ -121,6 +121,7 @@ final class MacPlayerEngine: ObservableObject {
     }
 
     let player = AVPlayer()
+    let subtitleClock = SubtitleClock()
     private var timeObserver: Any?
     private var statusObserver: NSKeyValueObservation?
     private var bufferObserver: NSKeyValueObservation?
@@ -303,6 +304,7 @@ final class MacPlayerEngine: ObservableObject {
         let item = AVPlayerItem(asset: asset)
         applySpatialAndBuffer(to: item)
         applySubtitleStyle(to: item)
+        subtitleClock.attach(item)
         player.replaceCurrentItem(with: item)
         attachObservers(to: item)
         player.play()
@@ -647,6 +649,7 @@ final class MacPlayerEngine: ObservableObject {
     func stop() {
         cleanupObservers()
         player.pause()
+        subtitleClock.attach(nil)
         player.replaceCurrentItem(with: nil)
     }
 

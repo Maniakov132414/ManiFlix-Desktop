@@ -70,6 +70,9 @@ struct MacPlayerView: View {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            .overlay {
+                ShiftedCaption(clock: engine.subtitleClock, color: Color(hex: prefs.subtitleColorHex), size: 23, bottom: 48)
+            }
             .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     NSApp.keyWindow?.toggleFullScreen(nil)
@@ -359,7 +362,7 @@ struct MacPlayerView: View {
                     .font(.caption.monospacedDigit())
                     .foregroundColor(Color.white.opacity(0.86))
 
-                if engine.hasEngSub {
+                if !engine.availableSubtitles.isEmpty {
                     Menu {
                         ForEach(engine.availableSubtitles) { sub in
                             Button {
@@ -767,6 +770,9 @@ struct MacPlayerView: View {
                 .buttonStyle(.plain)
             }
 
+            if !engine.availableSubtitles.isEmpty {
+                SubtitleTimingControls(clock: engine.subtitleClock)
+            }
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color.black.opacity(0.88))

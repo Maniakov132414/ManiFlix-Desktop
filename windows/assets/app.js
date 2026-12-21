@@ -11,7 +11,7 @@
       height: expanded ? '100vh' : 'calc(100vh - 110px)'
     });
   });
-  const APP_VERSION = '3.5.0-beta.3';
+  const APP_VERSION = '3.5.0-beta.4';
   const APP_BUILD = 352;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';

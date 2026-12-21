@@ -1571,10 +1571,6 @@ html[data-mf-season] .hero-card {
 .mf-anim-burst-1 { animation: mfBurstBloom 3.2s ease-in-out infinite; }
 .mf-anim-burst-2 { animation: mfBurstBloom 3.8s ease-in-out 1.2s infinite; }
 .mf-anim-flicker { animation: mfCandleFlicker 2.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .mf-anim-spin, .mf-anim-sweep, .mf-anim-sweep-2, .mf-anim-sway, .mf-anim-sway-2, .mf-anim-float, .mf-anim-float-2, .mf-anim-twinkle-1, .mf-anim-twinkle-2, .mf-anim-burst-1, .mf-anim-burst-2, .mf-anim-flicker { animation: none !important; }
-}
-
 /* Single-row Seamless Infinite Loop Carousel (Seasonal & Recommendations) */
 .mf-loop-active {
   display: block !important;
