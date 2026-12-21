@@ -11,7 +11,7 @@
       height: expanded ? '100vh' : 'calc(100vh - 110px)'
     });
   });
-  const APP_VERSION = '3.5.0-beta.4';
+  const APP_VERSION = '3.5.0-beta.5';
   const APP_BUILD = 352;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
@@ -2871,8 +2871,7 @@
     function tick(now) {
       rafId = 0;
       const season = getActiveSeason();
-      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!season || document.hidden || isUiOverlayBlocking() || reducedMotion) {
+      if (!season || document.hidden || isUiOverlayBlocking()) {
         if (canvas) canvas.classList.add('is-hidden');
         if (ctx) ctx.clearRect(0, 0, w, h);
         return;
@@ -2888,8 +2887,7 @@
     function sync() {
       ensureCanvas();
       const season = getActiveSeason();
-      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!season || isUiOverlayBlocking() || reducedMotion) {
+      if (!season || isUiOverlayBlocking()) {
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         if (canvas) canvas.classList.add('is-hidden');
         if (ctx) ctx.clearRect(0, 0, w, h);
