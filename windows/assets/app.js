@@ -12,7 +12,7 @@
     });
   });
   const APP_VERSION = '3.5.0-beta.3';
-  const APP_BUILD = 350;
+  const APP_BUILD = 352;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
   const VALID_SEASONS = ['newyear', 'christmas', 'tet', 'valentine', 'hungkings', 'reunification', 'nationalday', 'midautumn', 'halloween'];
