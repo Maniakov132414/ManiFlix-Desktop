@@ -24,6 +24,7 @@ struct ManiFlixMusicView: View {
 
 @MainActor
 final class MusicNavigation: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    var handledSearch = 0
     private let stateKey = "mf.music.snapshot.v1"
 
     func makePlayer() -> WKWebView {
@@ -98,9 +99,19 @@ struct MusicSurface: UIViewRepresentable {
 }
 #else
 struct MusicSurface: NSViewRepresentable {
-    func makeCoordinator() -> MusicNavigation { MusicNavigation() }
+    var searchRequest: Int = 0
+    func makeCoordinator() -> MusicNavigation {
+        let coordinator = MusicNavigation()
+        coordinator.handledSearch = searchRequest
+        return coordinator
+    }
     func makeNSView(context: Context) -> WKWebView { context.coordinator.makePlayer() }
-    func updateNSView(_ view: WKWebView, context: Context) {}
+    func updateNSView(_ view: WKWebView, context: Context) {
+        guard context.coordinator.handledSearch != searchRequest else { return }
+        context.coordinator.handledSearch = searchRequest
+        view.window?.makeFirstResponder(view)
+        view.evaluateJavaScript("document.getElementById('mfMusicRoot')?.focusMusicSearch?.()")
+    }
     static func dismantleNSView(_ view: WKWebView, coordinator: MusicNavigation) {
         view.evaluateJavaScript("window.mfSuspend?.()")
         view.pauseAllMediaPlayback(completionHandler: nil)

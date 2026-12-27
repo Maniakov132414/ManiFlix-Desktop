@@ -367,6 +367,10 @@ html, body {
 .detail-meta-val { color: var(--text-primary); word-break: break-word; }
 
 /* Search */
+.main-content > .search-bar {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  padding-block: 8px;
+}
 .search-bar {
   display: flex; gap: 8px; margin-bottom: 12px;
 }

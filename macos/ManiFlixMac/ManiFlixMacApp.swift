@@ -74,6 +74,16 @@ struct ManiFlixMacApp: App {
 }
 
 struct MacRootShell: View {
+    @State private var musicSearchRequest = 0
+
+    private func selectTab(_ next: MacTab) {
+        if next == .search && appState.selectedTab == .music {
+            musicSearchRequest += 1
+        } else {
+            appState.selectedTab = next
+        }
+    }
+
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var prefs = AppPreferences.shared
     @Environment(\.colorScheme) private var colorScheme
@@ -100,7 +110,7 @@ struct MacRootShell: View {
                     }
                 } else {
                     NavigationSplitView {
-                        List(MacTab.allCases.filter { ($0 != .secret || appState.secretMode) && ($0 != .admin || appState.isAdmin) }, selection: $appState.selectedTab) { tab in
+                        List(MacTab.allCases.filter { ($0 != .secret || appState.secretMode) && ($0 != .admin || appState.isAdmin) }, selection: Binding<MacTab>(get: { appState.selectedTab }, set: { selectTab($0) })) { tab in
                             Label(tab.rawValue, systemImage: tab.icon)
                                 .tag(tab)
                         }
@@ -212,7 +222,7 @@ struct MacRootShell: View {
         switch tab {
         case .discover: DiscoverView()
         case .search: CatalogSearchView()
-        case .music: MusicSurface().onAppear { if let engine = appState.activeEngine, engine.isPlaying { engine.togglePlayPause() } }
+        case .music: MusicSurface(searchRequest: musicSearchRequest).onAppear { if let engine = appState.activeEngine, engine.isPlaying { engine.togglePlayPause() } }
         case .library: LibraryView()
         case .upcoming: UpcomingScheduleView()
         case .secret: SecretCatalogView()
@@ -323,7 +333,7 @@ struct MacRootShell: View {
             .padding(5)
             .adaptiveGlassCapsule(interactive: true)
 
-            Button { appState.selectedTab = .search } label: {
+            Button { selectTab(.search) } label: {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(appState.selectedTab == .search ? prefs.currentAccentInk : ManiFlixTheme.primaryText(colorScheme))

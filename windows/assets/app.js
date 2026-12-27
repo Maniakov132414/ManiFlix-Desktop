@@ -7696,6 +7696,15 @@ async function confirmSecretMode() {
 
   function switchTab(nextTab) {
     if (!sidebarTabs().includes(nextTab)) return;
+    if (nextTab === 'search' && state.tab === 'music' && !state.detailSlug) {
+      const frame = document.getElementById('musicFrame');
+      if (frame) {
+        const focus = () => frame.contentDocument?.getElementById('mfMusicRoot')?.focusMusicSearch?.();
+        if (frame.contentDocument?.getElementById('mfMusicRoot')) focus();
+        else frame.addEventListener('load', focus, { once: true });
+        return;
+      }
+    }
     if (nextTab === 'settings' && state.tab !== 'settings') secretSettingsOpens++;
     state.tab = nextTab;
     state.detailSlug = null;

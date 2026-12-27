@@ -2125,6 +2125,12 @@ function startManiFlixMusic(root) {
     const input=$('#query');
     input.focus({preventScroll:true});input.select();
   };
+  document.addEventListener('keydown',e=>{
+    if(!dialog.open&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+      e.preventDefault();
+      root.host.focusMusicSearch();
+    }
+  });
   $('form').onsubmit=e=>{
     e.preventDefault();const q=$('#query').value.trim(), id=youtubeId(q);
     if(id){$('#query').value='';showMV(null,id);return}
