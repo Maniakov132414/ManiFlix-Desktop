@@ -42,6 +42,7 @@ struct MacPlayerView: View {
     @State private var scrubTargetSec: Double = 0
     @State private var hoverRatio: Double? = nil
     @State private var lastLiveScrubDate: Date = .distantPast
+    @State private var previousCaption = ""
     @State private var keyMonitor: Any?
 
     private var displayedTime: Double {
@@ -1012,20 +1013,50 @@ struct MacPlayerView: View {
                 return event
             }
             let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+            if NSApp.modalWindow != nil || event.window?.attachedSheet != nil { return event }
+            let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            if (modifiers == [.control] || modifiers == [.command]) && event.keyCode == 44 {
+                if !event.isARepeat {
+                    Task { @MainActor in
+                        let panel = NSAlert()
+                        panel.messageText = "Phím tắt xem phim"
+                        panel.informativeText = "K / Space     Phát hoặc tạm dừng\n← / J     Lùi 10 giây\n→ / L     Tiến 10 giây\nF     Toàn màn hình\nC     Bật hoặc tắt phụ đề\nM     Bật hoặc tắt tiếng\nCtrl + / hoặc ⌘ + /     Hướng dẫn\nEsc     Đóng"
+                        panel.addButton(withTitle: "Đóng").keyEquivalent = "\u{1b}"
+                        panel.runModal()
+                    }
+                }
+                return nil
+            }
+            guard modifiers.isEmpty else { return event }
+            if event.isARepeat && [49, 40, 3, 8, 46].contains(event.keyCode) { return nil }
             switch event.keyCode {
-            case 49: // Space
+            case 3: // F
+                Task { @MainActor in NSApp.keyWindow?.toggleFullScreen(nil) }
+                return nil
+            case 8: // C
+                Task { @MainActor in
+                    if engine.selectedSubtitleId != "off" {
+                        previousCaption = engine.selectedSubtitleId
+                        engine.selectSubtitle(id: "off")
+                    } else if let track = engine.availableSubtitles.first(where: { $0.id == previousCaption }) ?? engine.availableSubtitles.first {
+                        engine.selectSubtitle(id: track.id)
+                    }
+                    revealControls()
+                }
+                return nil
+            case 49, 40: // Space, K
                 Task { @MainActor in
                     engine.togglePlayPause()
                     revealControls()
                 }
                 return nil
-            case 123: // Left Arrow
+            case 123, 38: // Left Arrow, J
                 Task { @MainActor in
                     engine.seekRelative(-10)
                     revealControls()
                 }
                 return nil
-            case 124: // Right Arrow
+            case 124, 37: // Right Arrow, L
                 Task { @MainActor in
                     engine.seekRelative(10)
                     revealControls()

@@ -5235,6 +5235,7 @@ async function confirmSecretMode() {
       nextEp: () => { if (active) active.stepEpisode(1); },
       prevEp: () => { if (active) active.stepEpisode(-1); },
       triggerSkip: () => { if (active) active.triggerSkip(); },
+      toggleSubtitle: () => { if (active) active.toggleSubtitle(); },
       cycleSubtitle: () => { if (active) active.cycleSubtitle(); },
       adjustSubDelay: (delta) => { if (active) active.adjustSubDelay(delta); },
       resetSubDelay: () => { if (active) active.resetSubDelay(); },
@@ -5836,6 +5837,12 @@ async function confirmSecretMode() {
       wakeHud();
     }
 
+    let lastCaption = 'vi';
+    function toggleSubtitle() {
+      if (!hasEngSubAvailable()) return;
+      if (activeSubLang !== 'off') lastCaption = activeSubLang;
+      setSubtitleLanguage(activeSubLang === 'off' ? lastCaption : 'off', true);
+    }
     function cycleSubtitle() {
       if (!hasEngSubAvailable()) return;
       const order = ['vi', 'en', 'off'];
@@ -6682,7 +6689,7 @@ async function confirmSecretMode() {
       toggleFullscreen: () => windowOp('fullscreen'),
       stepEpisode,
       triggerSkip,
-      cycleSubtitle,
+      cycleSubtitle, toggleSubtitle,
       adjustSubDelay: (delta) => setSubtitleDelay(subDelaySec + delta, true),
       resetSubDelay: () => setSubtitleDelay(0, true)
     });
@@ -7732,7 +7739,40 @@ async function confirmSecretMode() {
     }
   }
 
+  function showPlayerKeys(parent,title,rows){
+    const help=document.createElement('dialog');
+    help.className='mf-key-help';
+    help.setAttribute('aria-label',title);
+    help.innerHTML='<style>'+
+      'dialog.mf-key-help{box-sizing:border-box;margin:auto;width:min(414px,92vw);max-height:85vh;overflow:auto;border:1px solid #ffffff24;border-radius:22px;padding:22px;background:#19191ff7;color:#fff;box-shadow:0 18px 80px #0009;font:15px/1.45 system-ui;text-align:left}'+
+      '.mf-key-help::backdrop{background:#0008}.mf-key-help>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #ffffff15}'+
+      '.mf-key-help>div:first-of-type{font-size:19px;font-weight:700;border:none;padding-top:0}.mf-key-help button{background:#ffffff16;border:0;border-radius:50%;color:white;font-size:23px;width:34px;height:34px;cursor:pointer}'+
+      '.mf-key-help kbd{display:inline-block;min-width:18px;text-align:center;font:600 13px/23px system-ui;border:1px solid #ffffff2e;background:#ffffff10;border-radius:6px;padding:0 6px;margin:2px;color:white}.mf-key-help span{flex-shrink:0}</style>'+
+      '<div><b></b><button type="button" aria-label="Đóng">×</button></div>';
+    help.querySelector('b').textContent=title;
+    for(const [label,keys] of rows){
+      const row=document.createElement('div'),group=document.createElement('span');
+      row.textContent=label;
+      for(const key of keys.split('|')){
+        const k=document.createElement('kbd');k.textContent=key;group.append(k);
+      }
+      row.append(group);help.append(row);
+    }
+    help.querySelector('button').onclick=()=>help.close();
+    help.addEventListener('click',e=>{if(e.target===help)help.close()});
+    help.onclose=()=>help.remove();
+    parent.append(help);help.showModal();
+  }
+  function helpShortcut(e){
+    return (e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.code==='Slash'||e.key==='/');
+  }
   document.addEventListener('keydown', (e) => {
+    if(e.defaultPrevented||e.isComposing)return;
+    const guide=document.querySelector('.mf-key-help[open]');
+    if(guide){
+      if(helpShortcut(e)){e.preventDefault();if(!e.repeat)guide.close()}
+      return;
+    }
     if (e.key === 'F11') {
       e.preventDefault();
       windowOp('fullscreen');
@@ -7804,7 +7844,19 @@ async function confirmSecretMode() {
     const activeEl = document.activeElement;
     const activeTag = activeEl?.tagName;
     const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
-    if (isTyping) return;
+    if (isTyping || activeEl?.isContentEditable) return;
+    if (helpShortcut(e) && playerCtrl.isOpen()) {
+      e.preventDefault();
+      if(!e.repeat)showPlayerKeys(document.fullscreenElement||document.body,'Phím tắt xem phim',[
+        ['Phát hoặc tạm dừng','K|Space'],['Lùi 10 giây','←|J'],['Tiến 10 giây','→|L'],
+        ['Toàn màn hình','F'],['Bật hoặc tắt phụ đề','C'],['Chỉnh âm lượng','↑|↓'],['Bật hoặc tắt tiếng','M'],
+        ['Tập trước hoặc sau','P|N'],['Bỏ qua đoạn giới thiệu','S'],['Chỉnh thời gian phụ đề','[|]'],
+        ['Mở hoặc đóng hướng dẫn','Ctrl + /'],['Đóng cửa sổ','Esc']
+      ]);
+      return;
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.repeat && ['KeyC','KeyK','KeyF','KeyM','Space','KeyN','KeyP'].includes(e.code)) { e.preventDefault(); return; }
 
     if (e.key === '/' && !playerCtrl.isOpen()) {
       e.preventDefault();
@@ -7860,7 +7912,7 @@ async function confirmSecretMode() {
       playerCtrl.triggerSkip();
     } else if (k === 'c') {
       e.preventDefault();
-      playerCtrl.cycleSubtitle();
+      playerCtrl.toggleSubtitle();
     } else if (e.key === '[') {
       e.preventDefault();
       playerCtrl.adjustSubDelay(-0.5);
