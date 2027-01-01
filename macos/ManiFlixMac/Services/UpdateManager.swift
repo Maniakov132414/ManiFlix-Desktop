@@ -29,13 +29,13 @@ final class UpdateManager: ObservableObject {
     private let versionEndpoint = "https://phim.maniakov.bond/api/desktop/version"
 
     static var currentVersionString: String {
-        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.6.9"
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.6.13"
         guard let suffix = Bundle.main.infoDictionary?["ManiFlixPrerelease"] as? String, !suffix.isEmpty else { return version }
         return version + "-" + suffix
     }
 
     static var currentBuildString: String {
-        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "375"
+        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "379"
     }
 
     private init() {}

@@ -24,18 +24,33 @@ jobs:
         with:
           workspaces: windows
 
-      - name: Build ManiFlix.exe (Release)
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build ManiFlix Windows installer
         shell: pwsh
         run: |
           Set-Location windows
-          cargo build --release
+          cargo build --release --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish native/ManiFlix.csproj -c Release -o target/release/Native
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python package_music.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis --yes --no-progress
+            $env:Path += ";$([Environment]::GetFolderPath('ProgramFilesX86'))\NSIS"
+          }
+          makensis /V2 classic.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path ../dist | Out-Null
-          Copy-Item target/release/ManiFlix.exe ../dist/ManiFlix.exe -Force
+          Copy-Item target/release/ManiFlix-Setup.exe ../dist/ManiFlix-Setup.exe -Force
 
       - name: Run Self-Test Hardware & Binary Verification
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath ./dist/ManiFlix.exe -ArgumentList "--self-test", "out.json" -Wait -PassThru -NoNewWindow
+          $p = Start-Process -WindowStyle Hidden -FilePath ./windows/target/release/ManiFlix.exe -ArgumentList "--self-test", "out.json" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Self-test exited with $($p.ExitCode)" }
           Get-Content out.json
           $raw = Get-Content out.json -Raw
@@ -45,7 +60,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ManiFlix-Windows
-          path: dist/ManiFlix.exe
+          path: dist/ManiFlix-Setup.exe
           retention-days: 30
 
   build-macos:
@@ -204,7 +219,7 @@ jobs:
           INSTALLED_KB=$(du -sk "$DEB_ROOT/usr" | awk '{print $1}')
           cat << EOF > "$DEB_ROOT/DEBIAN/control"
           Package: maniflix
-          Version: 3.6.9
+          Version: 3.6.13
           Section: video
           Priority: optional
           Architecture: amd64
@@ -271,7 +286,7 @@ jobs:
 
   release:
     if: github.ref_name == 'main'
-    name: Publish GitHub Release v3.6.9
+    name: Publish GitHub Release v3.6.13
     needs: [ build-windows, build-macos, build-linux ]
     runs-on: ubuntu-latest
     steps:
@@ -284,31 +299,31 @@ jobs:
       - name: Verify Release Assets
         run: |
           ls -lh release-assets
-          test -s release-assets/ManiFlix.exe
+          test -s release-assets/ManiFlix-Setup.exe
           test -s release-assets/ManiFlix-macOS.dmg
           test -s release-assets/ManiFlix-Linux-x86_64.AppImage
           test -s release-assets/ManiFlix-Linux-amd64.deb
 
-      - name: Check whether 3.6.9 is already published
+      - name: Check whether 3.6.13 is already published
         if: github.ref_name == 'main'
         id: published
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[] | select(.tagName == "v3.6.9") | .tagName')
+          tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[] | select(.tagName == "v3.6.13") | .tagName')
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Publish Release v3.6.9
+      - name: Publish Release v3.6.13
         if: steps.published.outputs.tag == ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.6.9
-          name: ManiFlix Desktop v3.6.9
+          tag_name: v3.6.13
+          name: ManiFlix Desktop v3.6.13
           body: |
             Kéo để xem trước thời gian, thả chuột để tua. Hỗ trợ phím mũi tên, Home, End và căn đều hai nút góc phải trình phát.
           files: |
-            release-assets/ManiFlix.exe
+            release-assets/ManiFlix-Setup.exe
             release-assets/ManiFlix-macOS.dmg
             release-assets/ManiFlix-Linux-x86_64.AppImage
             release-assets/ManiFlix-Linux-amd64.deb

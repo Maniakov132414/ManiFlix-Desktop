@@ -11,8 +11,8 @@
       height: expanded ? '100vh' : 'calc(100vh - 110px)'
     });
   });
-  const APP_VERSION = '3.6.9';
-  const APP_BUILD = 375;
+  const APP_VERSION = '3.6.13';
+  const APP_BUILD = 379;
 
   const LS_SEASONAL_ENABLED = 'mf.seasonalEnabled';
   const VALID_SEASONS = ['newyear', 'christmas', 'tet', 'valentine', 'hungkings', 'reunification', 'nationalday', 'midautumn', 'halloween'];
